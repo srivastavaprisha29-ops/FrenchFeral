@@ -69,7 +69,7 @@ export default {
     const pathname=url.pathname==="/"?"/index.html":url.pathname;
     const entry=Object.hasOwn(assets,pathname)?assets[pathname]:null;
     if(!entry || !["GET","HEAD"].includes(request.method))return new Response("Not found",{status:404});
-    const type=pathname.endsWith(".webp")?"image/webp":pathname.endsWith(".js")?"text/javascript; charset=utf-8":"text/html; charset=utf-8";
+    const type=pathname.endsWith(".webp")?"image/webp":/\.m?js$/.test(pathname)?"text/javascript; charset=utf-8":"text/html; charset=utf-8";
     return new Response(request.method==="HEAD"?null:Uint8Array.from(atob(entry),character=>character.charCodeAt(0)),{
       headers:{"Content-Type":type,"X-Content-Type-Options":"nosniff","Cache-Control":"public, max-age=300"}
     });

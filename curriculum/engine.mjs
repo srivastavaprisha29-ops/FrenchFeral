@@ -2,6 +2,7 @@ import { lessons, grammarChapters } from "./content.mjs";
 
 // IDs are content identities, not numeric array positions. Keep legacyLessonId for v1 progress.
 const levelMap = Object.freeze({1:"A1",2:"A2",3:"B1"});
+// Future B2 content must be added explicitly; the current corpus ends at B1.
 const slug = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const grammarConcept = chapter => "grammar."+slug(chapter[1]);
 export const curriculum = Object.freeze(lessons.map((lesson,index)=>Object.freeze({

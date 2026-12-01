@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { lessons, grammarChapters } from "../curriculum/content.mjs";
+import { curriculum, exerciseBank, evaluateAnswer, validateCurriculum } from "../curriculum/engine.mjs";
+
+test("existing numeric lesson IDs remain stable", () => {
+  assert.equal(lessons.length, 12);
+  assert.deepEqual(lessons.map(lesson => lesson.id), Array.from({length:12}, (_,i)=>i));
+});
+test("curriculum and exercises have stable unique identifiers and valid prerequisites", () => {
+  assert.deepEqual(validateCurriculum(curriculum, exerciseBank), []);
+  assert.equal(exerciseBank.length, lessons.length + grammarChapters.reduce((n,chapter)=>n+chapter[4].length,0));
+  assert.equal(new Set(exerciseBank.map(item=>item.id)).size,exerciseBank.length);
+});
+test("legacy three stages map to an honest CEFR pathway", () => {
+  assert.deepEqual([...new Set(curriculum.map(item=>item.cefr))], ["A1","A2","B1"]);
+  assert.ok(curriculum.every(item=>item.conceptIds.length));
+});
+test("normalization accepts punctuation and apostrophe variants but not different words", () => {
+  const item=exerciseBank.find(item=>item.kind==="lesson-checkpoint" && item.legacyLessonId===0);
+  assert.equal(evaluateAnswer("Où est la salle 204?",item).correct,true);
+  assert.equal(evaluateAnswer("Ou est la salle 204 !",item).correct,true);
+  assert.equal(evaluateAnswer("Où est la salle 205 ?",item).correct,false);
+});
+test("unanswered and unknown exercise are not accepted",()=>{
+  assert.equal(evaluateAnswer("",exerciseBank[0]).correct,false);
+  assert.throws(()=>evaluateAnswer("oui",{id:"no",answers:[]}),/accepted answers/);
+});

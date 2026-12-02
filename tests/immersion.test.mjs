@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {scenarios,respond} from "../curriculum/immersion.mjs";
+test("all scenarios have unique IDs and reachable endings",()=>{assert.equal(scenarios.length,7);assert.equal(new Set(scenarios.map(s=>s.id)).size,7);for(const s of scenarios){let n=0;for(let i=0;i<s.nodes.length;i++){const node=s.nodes[n];const wrong=node.choices.findIndex(c=>!c.correct);assert.equal(respond(s,n,wrong).next,n);const good=respond(s,n,node.choices.findIndex(c=>c.correct));assert.equal(good.correct,true);assert.ok(good.feedback);n=good.next;}assert.equal(n,null);}});
+test("invalid response rejected",()=>assert.throws(()=>respond(scenarios[0],0,99),RangeError));

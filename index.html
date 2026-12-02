@@ -59,10 +59,11 @@ main:not(.home) .intro h1{font-size:clamp(3.4rem,7vw,6rem)}
 .account-input, form[data-form="account"] input{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--white);color:var(--green);border-radius:4px}
 .dashboard-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 </style></head><body>
-<header><div class="shell top"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span>FrenchFeral</div><nav aria-label="Main navigation"><button data-page="today">Today</button><button data-page="lessons">Lessons</button><button data-page="grammar">Grammar</button><button data-page="listening">Listening</button><button data-page="review">Review</button><button data-page="progress">Dashboard</button><button data-page="account">Account</button></nav><button class="button header-cta" data-action="daily">Start practice <span aria-hidden="true">→</span></button></div></header>
+<header><div class="shell top"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span>FrenchFeral</div><nav aria-label="Main navigation"><button data-page="today">Today</button><button data-page="lessons">Lessons</button><button data-page="grammar">Grammar</button><button data-page="listening">Listening</button><button data-page="immersion">Paris</button><button data-page="review">Review</button><button data-page="progress">Dashboard</button><button data-page="account">Account</button></nav><button class="button header-cta" data-action="daily">Start practice <span aria-hidden="true">→</span></button></div></header>
 <main id="app" class="shell" tabindex="-1"></main><div id="notice" class="sr" role="status"></div>
 <script type="module">
 import { lessons, grammarChapters } from "./curriculum/content.mjs";
+import { scenarios, respond } from "./curriculum/immersion.mjs";
 import { listeningPhrases, transcriptMatch, recognitionConstructor } from "./curriculum/listening.mjs";
 import { dailyPlan } from "./curriculum/daily-plan.mjs";
 import { summarizeGrammar, curriculumProgress } from "./curriculum/dashboard.mjs";
@@ -615,6 +616,14 @@ function checkGrammar(form){
   form.querySelector("button").focus({preventScroll:true});
 }
 
+let activeScene=null,sceneNode=0,sceneFeedback="",sceneDone=false,sceneAttempts=0,sceneCorrect=0;
+function immersion(){
+ if(!activeScene)return intro("Paris immersion","Choose a conversation and practice contextual French.")+`<section class="card"><ul class="rows">${scenarios.map(s=>`<li><strong>${s.level} · ${escaped(s.title)}</strong>${btn("scene","Start conversation",s.id,"ghost")}</li>`).join("")}</ul></section>`;
+ const scene=activeScene;
+ if(sceneDone)return intro(scene.title,"Conversation complete")+`<section class="card"><p>${sceneCorrect} correct choices out of ${sceneAttempts} attempts.</p><p>${escaped(sceneFeedback)}</p>${btn("scene","Try again",scene.id)}${btn("scene-exit","All scenarios","","ghost")}</section>`;
+ const node=scene.nodes[sceneNode];
+ return intro(scene.title,scene.level+" · Conversation practice")+`<section class="card"><p>Turn ${sceneNode+1} of ${scene.nodes.length}</p><h3 lang="fr">${escaped(node.prompt)}</h3>${listenButton(node.prompt)}<p>Choose your response:</p><div class="actions">${node.choices.map((c,i)=>btn("scene-choice",escaped(c.text),i,"ghost")).join("")}</div><p role="status">${escaped(sceneFeedback)}</p>${btn("scene-exit","All scenarios","","ghost")}</section>`;
+}
 let listeningIndex=0,listeningMode="dictation",recognition=null;
 function cancelRecognition(){const active=recognition;recognition=null;if(active)try{active.abort();}catch{}}
 function listening(){
@@ -634,7 +643,7 @@ function startRecognition(){
 function render(focus=false){
   cancelRecognition();
   stopPlayback();
-  const views={today,lessons:library,grammar,listening,review,progress,practice,account:accountPanel};
+  const views={today,lessons:library,grammar,listening,immersion,review,progress,practice,account:accountPanel};
   app.classList.toggle("home",page==="today");
   app.innerHTML=views[page]();
   if(app.querySelector("#french-voice"))refreshVoices();
@@ -660,6 +669,9 @@ document.addEventListener("click",event=>{
     return;
   }
   if(action==="go")go(value);
+  if(action==="scene"){activeScene=scenarios.find(s=>s.id===value)||null;sceneNode=0;sceneFeedback="";sceneDone=false;sceneAttempts=0;sceneCorrect=0;go("immersion");return;}
+  if(action==="scene-exit"){activeScene=null;go("immersion");return;}
+  if(action==="scene-choice"&&page==="immersion"&&activeScene&&!sceneDone){const result=respond(activeScene,sceneNode,Number(value));sceneAttempts++;sceneCorrect+=Number(result.correct);sceneFeedback=(result.correct?"Correct. ":"Try again. ")+result.feedback;sceneDone=result.complete;if(!sceneDone)sceneNode=result.next;render();return;}
   if(action==="adaptive-review"){const [t,v]=value.split(".");if(tenses.includes(t)&&verbs.includes(v)){selectedTense=t;selectedVerb=v;go("grammar");}return;}
   if(button.dataset.account){void accountAction(button.dataset.account);return;}
   if(action==="grammar"){page="grammar";grammarIndex=Number(value);grammarResults=null;render(true);}

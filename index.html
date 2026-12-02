@@ -63,6 +63,7 @@ main:not(.home) .intro h1{font-size:clamp(3.4rem,7vw,6rem)}
 <main id="app" class="shell" tabindex="-1"></main><div id="notice" class="sr" role="status"></div>
 <script type="module">
 import { lessons, grammarChapters } from "./curriculum/content.mjs";
+import { summarizeGrammar, curriculumProgress } from "./curriculum/dashboard.mjs";
 import { recordAttempt, revisionQueue, masteryScore, loadMastery, saveMastery } from "./curriculum/mastery.mjs";
 import { verbs, tenses, conjugationExercises, gradeGrammar } from "./curriculum/grammar.mjs";
 import { exerciseBank, evaluateAnswer } from "./curriculum/engine.mjs";
@@ -506,6 +507,14 @@ function review(){
   '<section class="section card"><h3>Earlier lessons</h3>'+ (previous.length?'<ul class="rows">'+previous.map(reviewRow).join("")+'</ul>':'<p class="muted">Submit a checkpoint to add a prompt to your review.</p>')+'</section>';
 }
 function reviewRow(l){return '<li><strong>'+l.title+'</strong>'+btn("review","Recall phrase",l.id,"ghost")+'</li>';}
+function adaptiveDashboard(){
+ const summary=summarizeGrammar(grammarMastery);
+ const levels=curriculumProgress(lessons,studied,checked);
+ return `<section class="section card"><h3>Curriculum coverage</h3><p>Lesson completion is not a certified CEFR assessment.</p><ul class="rows">${levels.map(l=>`<li><strong>${l.level}</strong><span>${l.studied}/${l.total} studied · ${l.passed} checkpoints passed</span></li>`).join("")}</ul></section>
+ <section class="section card"><h3>Grammar mastery</h3><p>${summary.practiced}/${summary.total} forms practiced · ${summary.due} due now</p><ul class="rows">${summary.topics.map(t=>`<li><strong>${t.tense}</strong><span>${t.accuracy===null?"Not practiced":t.accuracy+"% accuracy"} · ${t.practiced}/${t.total} forms · ${t.due} due</span></li>`).join("")}</ul>
+ <h3>Seven-day revision outlook</h3><ul class="rows">${summary.calendar.map(d=>`<li><span>${d.day===0?"Next 24 hours (including overdue)":"In "+d.day+" days"}</span><strong>${d.count}</strong></li>`).join("")}</ul>
+ ${summary.recommendation?btn("adaptive-review","Start recommended revision",summary.recommendation):btn("go","Practice grammar","grammar","ghost")}<p class="note">Grammar history is stored on this browser.</p></section>`;
+}
 function progress(){
   const rate=data.total?Math.round(100*data.passed/data.total)+"%":"—";
   const passes=lessons.filter(l=>l.level===level()&&checked(l.id)).length;
@@ -520,6 +529,7 @@ function progress(){
   '<section class="section card"><h3>'+bands[level()]+'</h3><p>'+(level()<3?passes+' / 3 distinct lesson checkpoints passed at this level. Pass three to unlock '+bands[level()+1]+'.':'You’ve unlocked all three difficulty levels.')+'</p>'+(level()<3?'<div class="meter" role="progressbar" aria-label="Difficulty unlock" aria-valuenow="'+passes+'" aria-valuemin="0" aria-valuemax="3"><span style="width:'+Math.min(100,passes/3*100)+'%"></span></div>':'')+'</section>'+
   '</div><section class="section card"><h3>Weak areas</h3>'+(weak.length?'<ul class="rows">'+weak.map(reviewRow).join("")+'</ul>':'<p>No phrases need review yet.</p>')+'</section>'+
   '<section class="section card"><h3>Suggested grammar</h3><p>'+grammarChapters[grammarPick][1]+'</p>'+btn("grammar","Study topic →",grammarPick,"ghost")+'</section>'+
+  adaptiveDashboard()+
   (accountMessage?'<p class="feedback" role="status">'+escaped(accountMessage)+'</p>':'')+
   '<p class="note">Progress uses totals and current review status. Exercises and listening do not create activity history.</p>';
 }
@@ -622,6 +632,7 @@ document.addEventListener("click",event=>{
     return;
   }
   if(action==="go")go(value);
+  if(action==="adaptive-review"){const [t,v]=value.split(".");if(tenses.includes(t)&&verbs.includes(v)){selectedTense=t;selectedVerb=v;go("grammar");}return;}
   if(button.dataset.account){void accountAction(button.dataset.account);return;}
   if(action==="grammar"){page="grammar";grammarIndex=Number(value);grammarResults=null;render(true);}
   if(action==="daily")start(daily().id,false);

@@ -75,7 +75,83 @@ export const advancedUnits=[
       "Explain deadlines",
       "Use conditional or subjunctive appropriately"
     ]
-  }
+  },
+{
+  "id": "transport",
+  "title": "Débattre des transports urbains",
+  "text": "La municipalité envisage de réduire la circulation automobile dans le centre-ville. Les commerçants craignent une baisse de fréquentation, tandis que les associations de riverains soulignent les bénéfices pour la qualité de l’air. Une expérimentation de six mois permettrait de mesurer les effets avant toute décision définitive.",
+  "question": "Pourquoi propose-t-on une expérimentation ?",
+  "choices": [
+    "Pour interdire définitivement les voitures.",
+    "Pour évaluer les effets avant de décider.",
+    "Pour supprimer les commerces."
+  ],
+  "correct": 1,
+  "feedback": "Tandis que contrasts viewpoints; the conditional permettrait expresses a possible benefit.",
+  "writing": "Rédigez une proposition argumentée sur la mobilité urbaine (150 à 200 mots).",
+  "criteria": [
+    "Compare two viewpoints",
+    "Propose a measurable solution",
+    "Use contrast connectors"
+  ]
+},
+{
+  "id": "media",
+  "title": "Évaluer une information",
+  "text": "Un article affirme qu’une nouvelle méthode améliore considérablement la mémoire. Pourtant, il ne précise ni le nombre de participants ni la durée de l’expérience. Avant de partager cette information, il serait prudent de consulter la publication originale et de vérifier si d’autres équipes ont obtenu des résultats comparables.",
+  "question": "Quelle attitude recommande le texte ?",
+  "choices": [
+    "Vérifier les preuves avant de partager.",
+    "Rejeter toute recherche.",
+    "Partager immédiatement l’article."
+  ],
+  "correct": 0,
+  "feedback": "Ni… ni coordinates two negative elements; il serait prudent expresses advice.",
+  "writing": "Expliquez comment vérifier une information scientifique (150 à 200 mots).",
+  "criteria": [
+    "Identify missing evidence",
+    "Explain verification steps",
+    "Distinguish claims from evidence"
+  ]
+},
+{
+  "id": "culture",
+  "title": "L’accès à la culture",
+  "text": "Bien que les musées proposent parfois des tarifs réduits, le coût du déplacement demeure un obstacle pour certains étudiants. Des partenariats avec les universités pourraient favoriser l’accès aux expositions, à condition que les activités soient annoncées suffisamment tôt.",
+  "question": "À quelle condition les partenariats pourraient-ils être utiles ?",
+  "choices": [
+    "Les musées doivent fermer.",
+    "Les étudiants doivent payer davantage.",
+    "Les activités doivent être annoncées assez tôt."
+  ],
+  "correct": 2,
+  "feedback": "À condition que introduces a condition and requires the subjunctive.",
+  "writing": "Proposez des mesures pour rendre la culture plus accessible (150 à 200 mots).",
+  "criteria": [
+    "Describe an obstacle",
+    "Propose practical measures",
+    "Use a conditional clause"
+  ]
+},
+{
+  "id": "internship",
+  "title": "Négocier les missions d’un stage",
+  "text": "Lors de l’entretien, la responsable précise que le stagiaire participera à plusieurs projets. La candidate souhaite toutefois savoir quelle part du temps sera consacrée à la recherche. Elle propose de définir des objectifs dès le début du stage afin que les attentes de chacun soient clairement établies.",
+  "question": "Pourquoi la candidate propose-t-elle de définir des objectifs ?",
+  "choices": [
+    "Pour clarifier les attentes mutuelles.",
+    "Pour éviter tout projet.",
+    "Pour raccourcir l’entretien."
+  ],
+  "correct": 0,
+  "feedback": "Afin que expresses purpose and takes the subjunctive.",
+  "writing": "Rédigez un courriel pour clarifier les missions et les objectifs d’un stage (120 à 180 mots).",
+  "criteria": [
+    "Use a professional register",
+    "Ask specific questions",
+    "Propose shared objectives"
+  ]
+}
 ];
 export function assessReading(unit,choice){if(!unit||!Number.isInteger(choice)||choice<0||choice>=unit.choices.length)throw new RangeError("Invalid choice");return {correct:choice===unit.correct,feedback:unit.feedback};}
 export function wordCount(value){return (String(value).trim().match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length;}

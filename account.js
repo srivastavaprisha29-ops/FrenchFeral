@@ -1,4 +1,4 @@
-import { cleanExtended, mergeExtended } from "./curriculum/persistence.mjs";
+import { cleanExtended, mergeExtended, mergeExtendedDelta } from "./curriculum/persistence.mjs";
 let accountUser = null;
 let remoteProgress = null;
 const hostedAccounts = location.protocol==="https:";
@@ -58,7 +58,7 @@ function mergeProgress(remote, before, after, importing=false){
   }else if(after.daily?.day === merged.daily?.day && after.daily?.id === merged.daily?.id && after.daily?.complete){
     merged.daily.complete = true;
   }
-  merged.extended=mergeExtended(merged.extended,after.extended);
+  merged.extended=mergeExtendedDelta(merged.extended,before.extended,after.extended,importing);
   return cleanProgress(merged);
 }
 
@@ -170,6 +170,7 @@ async function accountAction(action){
   if(action==="delete" && !window.confirm("Permanently delete your synced FrenchFeral data? Your ChatGPT account stays active."))return;
   accountBusy=true;
   try{
+    if(action==="signout")queueProgress();
     await syncJob;
     if(epoch!==accountEpoch)return;
     if(action==="signout"){

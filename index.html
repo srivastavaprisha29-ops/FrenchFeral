@@ -348,8 +348,8 @@ function persist(){
   saveGuestProgress();
 }
 function saveGuestProgress(){
-  try { localStorage.setItem(key,JSON.stringify(guestProgress)); }
-  catch { storageAvailable = false; notice.textContent = "Progress could not be saved on this browser."; }
+  try { localStorage.setItem(key,JSON.stringify(guestProgress)); storageAvailable=true; return true; }
+  catch { storageAvailable = false; notice.textContent = "Progress could not be saved on this browser."; return false; }
 }
 function day(date = new Date()){
   return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
@@ -489,7 +489,7 @@ function dailyPlanPanel(){
  const lesson=daily();
  const plan=dailyPlan({lessons,level:level(),weakIds:misses().map(l=>l.id),mastery:grammarMastery,dailyId:lesson.id,dailyComplete:data.daily.complete});
  if(nextWord(cleanExtended(data.extended).vocabulary,level())){plan.tasks.push({kind:"vocabulary",id:"vocabulary",title:"Vocabulary recall",minutes:3});plan.minutes+=3;}
- return `<section class="section card"><h3>Your personalized study plan</h3><p>${plan.tasks.length} activities · about ${plan.minutes} minutes</p>${plan.tasks.length?`<ul class="rows">${plan.tasks.map(t=>`<li><div><strong>${escaped(t.title)}</strong><small>${t.kind==="review"?"Phrase recall":t.kind==="grammar"?"Conjugation revision":"Lesson: vocabulary, dialogue and listening"} · ${t.minutes} min</small></div>${btn(t.kind==="vocabulary"?"go":t.kind==="grammar"?"adaptive-review":t.kind==="review"?"review":"start","Practice →",t.id,"ghost")}</li>`).join("")}</ul>`:"<p>Today's recommended activities are complete. You can still practice freely.</p>"}</section>`;
+ return `<section class="section card"><h3>Your personalized study plan</h3><p>${plan.tasks.length} activities · about ${plan.minutes} minutes</p>${plan.tasks.length?`<ul class="rows">${plan.tasks.map(t=>`<li><div><strong>${escaped(t.title)}</strong><small>${t.kind==="review"?"Phrase recall":t.kind==="grammar"?"Conjugation revision":t.kind==="vocabulary"?"Spaced vocabulary recall":"Lesson: vocabulary, dialogue and listening"} · ${t.minutes} min</small></div>${btn(t.kind==="vocabulary"?"go":t.kind==="grammar"?"adaptive-review":t.kind==="review"?"review":"start","Practice →",t.id,"ghost")}</li>`).join("")}</ul>`:"<p>Today's recommended activities are complete. You can still practice freely.</p>"}</section>`;
 }
 function today(){
   const lesson = daily();
@@ -607,7 +607,7 @@ const grammarForm = (chapter, selected) => chapter[4].map(([prompt, answer], ind
 }).join("");
 let grammarIndex = null;
 let grammarMastery=cleanExtended(data.extended).grammar;
-if(!Object.keys(grammarMastery).length&&!accountUser){grammarMastery=loadMastery(localStorage);data.extended=mergeExtended(data.extended,{grammar:grammarMastery});saveGuestProgress();try{localStorage.removeItem("frenchferal.grammar.v1");}catch{}}
+if(!Object.keys(grammarMastery).length&&!accountUser){grammarMastery=loadMastery(localStorage);data.extended=mergeExtended(data.extended,{grammar:grammarMastery});if(saveGuestProgress()){try{localStorage.removeItem("frenchferal.grammar.v1");}catch{}}}
 let selectedVerb = "être";
 let selectedTense = "present";
 function conjugationPanel(){const due=revisionQueue(grammarMastery).filter(id=>{const [t,v]=id.split(".");return tenses.includes(t)&&verbs.includes(v);});return `<section class="section card"><h3>Verb conjugation</h3><p id="revision-count">${due.length} forms due for revision</p>${due.length?`<button type="button" class="button ghost" id="revise-grammar">Revise weak or due forms</button>`:""}<label for="tense-choice">Tense</label><select id="tense-choice">${tenses.map(t=>`<option ${t===selectedTense?"selected":""}>${t}</option>`).join("")}</select><label for="verb-choice">Verb</label><select id="verb-choice">${verbs.map(v=>`<option ${v===selectedVerb?"selected":""}>${v}</option>`).join("")}</select><form data-form="conjugation"><p>Enter the verb form only, without the subject.</p>${conjugationExercises(selectedVerb,selectedTense).map((q,i)=>`<div class="grammar-question"><label for="conj-${i}">${q.prompt} ${masteryScore(grammarMastery[q.id])===null?"":`(${masteryScore(grammarMastery[q.id])}% accuracy)`}</label><input id="conj-${i}" name="answer" required lang="fr" autocomplete="off"><p data-feedback="${i}" role="status"></p></div>`).join("")}<button class="button">Check conjugation</button></form></section>`;}

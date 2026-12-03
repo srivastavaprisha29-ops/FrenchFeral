@@ -63,7 +63,7 @@ main:not(.home) .intro h1{font-size:clamp(3.4rem,7vw,6rem)}
 <main id="app" class="shell" tabindex="-1"></main><div id="notice" class="sr" role="status"></div>
 <script type="module">
 import { lessons, grammarChapters } from "./curriculum/content.mjs";
-import { cleanExtended, mergeExtended } from "./curriculum/persistence.mjs";
+import { cleanExtended, mergeExtended, mergeExtendedDelta } from "./curriculum/persistence.mjs";
 import { advancedUnits, assessReading, wordCount } from "./curriculum/advanced.mjs";
 import { scenarios, respond } from "./curriculum/immersion.mjs";
 import { listeningPhrases, transcriptMatch, recognitionConstructor } from "./curriculum/listening.mjs";
@@ -131,7 +131,7 @@ function mergeProgress(remote, before, after, importing=false){
   }else if(after.daily?.day === merged.daily?.day && after.daily?.id === merged.daily?.id && after.daily?.complete){
     merged.daily.complete = true;
   }
-  merged.extended=mergeExtended(merged.extended,after.extended);
+  merged.extended=mergeExtendedDelta(merged.extended,before.extended,after.extended,importing);
   return cleanProgress(merged);
 }
 
@@ -243,6 +243,7 @@ async function accountAction(action){
   if(action==="delete" && !window.confirm("Permanently delete your synced FrenchFeral data? Your ChatGPT account stays active."))return;
   accountBusy=true;
   try{
+    if(action==="signout")queueProgress();
     await syncJob;
     if(epoch!==accountEpoch)return;
     if(action==="signout"){
@@ -623,7 +624,8 @@ function checkGrammar(form){
 }
 
 let advancedIndex=0;
-function saveExtended(group,id,value){if(!accountReady||accountBusy)return;data.extended=mergeExtended(data.extended,{[group]:{[id]:{...value,last:Date.now()}}});persist();}
+let draftSyncTimer=null;
+function saveExtended(group,id,value){if(!accountReady||accountBusy)return;data.extended=mergeExtended(data.extended,{[group]:{[id]:{...value,last:Date.now()}}});if(group==="drafts"&&accountUser){clearTimeout(draftSyncTimer);const epoch=accountEpoch;draftSyncTimer=setTimeout(()=>{if(epoch===accountEpoch)persist();},600);}else persist();}
 function advanced(){
  const u=advancedUnits[advancedIndex];
  return intro("Advanced French","B2-oriented academic and professional practice; not a certified B2 course.")+`<section class="card"><label for="advanced-unit">Unit</label><select id="advanced-unit">${advancedUnits.map((v,i)=>`<option value="${i}" ${i===advancedIndex?"selected":""}>${escaped(v.title)}</option>`).join("")}</select><h3 lang="fr">${escaped(u.title)}</h3><p lang="fr">${escaped(u.text)}</p>${listenButton(u.text)}<form data-form="advanced-reading"><fieldset><legend lang="fr">${escaped(u.question)}</legend>${u.choices.map((c,i)=>`<label><input type="radio" name="choice" value="${i}" required> ${escaped(c)}</label>`).join("")}</fieldset><button class="button">Check comprehension</button></form><p id="advanced-feedback" role="status"></p></section><section class="section card"><h3>Writing workshop</h3><label for="advanced-draft" lang="fr">${escaped(u.writing)}</label><textarea id="advanced-draft" lang="fr" rows="9" maxlength="5000">${escaped(data.extended?.drafts?.[u.id]?.text||"")}</textarea><p id="advanced-count" aria-live="polite">${wordCount(data.extended?.drafts?.[u.id]?.text||"")} words</p><h4>Self-review checklist</h4>${u.criteria.map(c=>`<label><input type="checkbox"> ${escaped(c)}</label>`).join("")}<p class="note">Self-assessment only. Drafts are saved to your current learner profile; signed-in drafts are queued for sync.</p></section>`;

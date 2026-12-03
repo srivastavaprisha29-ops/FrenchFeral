@@ -58,8 +58,18 @@ main:not(.home) .intro h1{font-size:clamp(3.4rem,7vw,6rem)}
 
 .account-input, form[data-form="account"] input{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--white);color:var(--green);border-radius:4px}
 .dashboard-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+
+.skip-link{position:absolute;left:12px;top:8px;transform:translateY(-180%);z-index:100;background:var(--green);color:var(--white);padding:12px;border-radius:8px}
+.skip-link:focus{transform:none}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+nav button,.button,.listen{min-height:44px}
+select{font:inherit;max-width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--white);color:var(--ink)}
+fieldset{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px}
+.card,main,nav{min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){.top{display:flex;flex-direction:column;align-items:stretch;gap:12px}.shell{width:calc(100% - 32px)}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}nav button{padding:8px 4px;font-size:.9rem}.header-cta{align-self:flex-start}.progress-grid{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}.actions>*{max-width:100%}h1{font-size:clamp(2.5rem,12vw,4rem)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style></head><body>
-<header><div class="shell top"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span>FrenchFeral</div><nav aria-label="Main navigation"><button data-page="today">Today</button><button data-page="lessons">Lessons</button><button data-page="grammar">Grammar</button><button data-page="listening">Listening</button><button data-page="immersion">Paris</button><button data-page="advanced">Advanced</button><button data-page="review">Review</button><button data-page="progress">Dashboard</button><button data-page="account">Account</button></nav><button class="button header-cta" data-action="daily">Start practice <span aria-hidden="true">→</span></button></div></header>
+<a class="skip-link" href="#app">Skip to learning content</a><header><div class="shell top"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span>FrenchFeral</div><nav aria-label="Main navigation"><button data-page="today">Today</button><button data-page="lessons">Lessons</button><button data-page="grammar">Grammar</button><button data-page="listening">Listening</button><button data-page="immersion">Paris</button><button data-page="advanced">Advanced</button><button data-page="review">Review</button><button data-page="progress">Dashboard</button><button data-page="account">Account</button></nav><button class="button header-cta" data-action="daily">Start practice <span aria-hidden="true">→</span></button></div></header>
 <main id="app" class="shell" tabindex="-1"></main><div id="notice" class="sr" role="status"></div>
 <script type="module">
 import { lessons, grammarChapters } from "./curriculum/content.mjs";

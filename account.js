@@ -103,7 +103,7 @@ async function useAccount(user){
   }
   if(epoch===accountEpoch){
     if(page==="practice")go("progress");
-    else if(page==="today" || page==="lessons" || page==="review")render();
+    else if(["today","lessons","review","grammar","advanced","listening","immersion"].includes(page))render();
     else accountViewChanged();
   }
 }
@@ -151,8 +151,8 @@ function accountPanel(){
   if(!accountUser)return intro("Account","Keep practicing as a guest, or sign in to sync your dashboard across devices.")+status+
     '<a class="button" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Daccount" target="_top">Continue with ChatGPT</a>';
   return intro("Account","You’re signed in with ChatGPT.")+status+
-    '<div class="card"><h3>Progress & privacy</h3><p>FrenchFeral syncs progress totals, streak, and current mastery and review status.</p><div class="actions">'+
-    ((guestProgress.total || Object.keys(guestProgress.extended?.grammar||{}).length) && !remoteProgress?.imported_guest ? button("import","Import practice from this browser"):"")+
+    '<div class="card"><h3>Progress & privacy</h3><p>FrenchFeral syncs progress totals, streak, mastery, exercise scores and writing drafts.</p><div class="actions">'+
+    ((guestProgress.total || Object.values(cleanExtended(guestProgress.extended)).some(group=>Object.keys(group).length)) && !remoteProgress?.imported_guest ? button("import","Import practice from this browser"):"")+
     button("retry","Retry sync")+button("signout","Sign out")+button("reset","Reset progress")+button("delete","Delete synced data")+'</div></div>';
 }
 

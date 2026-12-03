@@ -520,6 +520,7 @@ function review(){
   '<section class="section card"><h3>Earlier lessons</h3>'+ (previous.length?'<ul class="rows">'+previous.map(reviewRow).join("")+'</ul>':'<p class="muted">Submit a checkpoint to add a prompt to your review.</p>')+'</section>';
 }
 function reviewRow(l){return '<li><strong>'+l.title+'</strong>'+btn("review","Recall phrase",l.id,"ghost")+'</li>';}
+function extendedResultsPanel(){const results=Object.entries(cleanExtended(data.extended).results);return `<section class="section card"><h3>Recent skill results</h3>${results.length?`<ul class="rows">${results.map(([id,v])=>`<li><strong>${escaped(id.replaceAll("."," · "))}</strong><span>${v.score}%</span></li>`).join("")}</ul>`:"<p>No recorded skill results yet.</p>"}<p class="note">Latest exercise scores, not CEFR proficiency ratings.</p></section>`;}
 function adaptiveDashboard(){
  const summary=summarizeGrammar(grammarMastery);
  const levels=curriculumProgress(lessons,studied,checked);
@@ -542,7 +543,7 @@ function progress(){
   '<section class="section card"><h3>'+bands[level()]+'</h3><p>'+(level()<3?passes+' / 3 distinct lesson checkpoints passed at this level. Pass three to unlock '+bands[level()+1]+'.':'You’ve unlocked all three difficulty levels.')+'</p>'+(level()<3?'<div class="meter" role="progressbar" aria-label="Difficulty unlock" aria-valuenow="'+passes+'" aria-valuemin="0" aria-valuemax="3"><span style="width:'+Math.min(100,passes/3*100)+'%"></span></div>':'')+'</section>'+
   '</div><section class="section card"><h3>Weak areas</h3>'+(weak.length?'<ul class="rows">'+weak.map(reviewRow).join("")+'</ul>':'<p>No phrases need review yet.</p>')+'</section>'+
   '<section class="section card"><h3>Suggested grammar</h3><p>'+grammarChapters[grammarPick][1]+'</p>'+btn("grammar","Study topic →",grammarPick,"ghost")+'</section>'+
-  dailyPlanPanel()+adaptiveDashboard()+
+  dailyPlanPanel()+adaptiveDashboard()+extendedResultsPanel()+
   (accountMessage?'<p class="feedback" role="status">'+escaped(accountMessage)+'</p>':'')+
   '<p class="note">Progress uses totals and current review status. Exercises and listening do not create activity history.</p>';
 }
@@ -586,7 +587,7 @@ const grammarForm = (chapter, selected) => chapter[4].map(([prompt, answer], ind
 }).join("");
 let grammarIndex = null;
 let grammarMastery=cleanExtended(data.extended).grammar;
-if(!Object.keys(grammarMastery).length&&!accountUser){grammarMastery=loadMastery(localStorage);data.extended=mergeExtended(data.extended,{grammar:grammarMastery});}
+if(!Object.keys(grammarMastery).length&&!accountUser){grammarMastery=loadMastery(localStorage);data.extended=mergeExtended(data.extended,{grammar:grammarMastery});saveGuestProgress();try{localStorage.removeItem("frenchferal.grammar.v1");}catch{}}
 let selectedVerb = "être";
 let selectedTense = "present";
 function conjugationPanel(){const due=revisionQueue(grammarMastery).filter(id=>{const [t,v]=id.split(".");return tenses.includes(t)&&verbs.includes(v);});return `<section class="section card"><h3>Verb conjugation</h3><p id="revision-count">${due.length} forms due for revision</p>${due.length?`<button type="button" class="button ghost" id="revise-grammar">Revise weak or due forms</button>`:""}<label for="tense-choice">Tense</label><select id="tense-choice">${tenses.map(t=>`<option ${t===selectedTense?"selected":""}>${t}</option>`).join("")}</select><label for="verb-choice">Verb</label><select id="verb-choice">${verbs.map(v=>`<option ${v===selectedVerb?"selected":""}>${v}</option>`).join("")}</select><form data-form="conjugation"><p>Enter the verb form only, without the subject.</p>${conjugationExercises(selectedVerb,selectedTense).map((q,i)=>`<div class="grammar-question"><label for="conj-${i}">${q.prompt} ${masteryScore(grammarMastery[q.id])===null?"":`(${masteryScore(grammarMastery[q.id])}% accuracy)`}</label><input id="conj-${i}" name="answer" required lang="fr" autocomplete="off"><p data-feedback="${i}" role="status"></p></div>`).join("")}<button class="button">Check conjugation</button></form></section>`;}
@@ -622,11 +623,12 @@ function checkGrammar(form){
 }
 
 let advancedIndex=0;
+function saveExtended(group,id,value){if(!accountReady||accountBusy)return;data.extended=mergeExtended(data.extended,{[group]:{[id]:{...value,last:Date.now()}}});persist();}
 function advanced(){
  const u=advancedUnits[advancedIndex];
- return intro("Advanced French","B2-oriented academic and professional practice; not a certified B2 course.")+`<section class="card"><label for="advanced-unit">Unit</label><select id="advanced-unit">${advancedUnits.map((v,i)=>`<option value="${i}" ${i===advancedIndex?"selected":""}>${escaped(v.title)}</option>`).join("")}</select><h3 lang="fr">${escaped(u.title)}</h3><p lang="fr">${escaped(u.text)}</p>${listenButton(u.text)}<form data-form="advanced-reading"><fieldset><legend lang="fr">${escaped(u.question)}</legend>${u.choices.map((c,i)=>`<label><input type="radio" name="choice" value="${i}" required> ${escaped(c)}</label>`).join("")}</fieldset><button class="button">Check comprehension</button></form><p id="advanced-feedback" role="status"></p></section><section class="section card"><h3>Writing workshop</h3><label for="advanced-draft" lang="fr">${escaped(u.writing)}</label><textarea id="advanced-draft" lang="fr" rows="9" maxlength="5000"></textarea><p id="advanced-count" aria-live="polite">0 words</p><h4>Self-review checklist</h4>${u.criteria.map(c=>`<label><input type="checkbox"> ${escaped(c)}</label>`).join("")}<p class="note">Self-assessment only. Writing is not automatically graded or saved.</p></section>`;
+ return intro("Advanced French","B2-oriented academic and professional practice; not a certified B2 course.")+`<section class="card"><label for="advanced-unit">Unit</label><select id="advanced-unit">${advancedUnits.map((v,i)=>`<option value="${i}" ${i===advancedIndex?"selected":""}>${escaped(v.title)}</option>`).join("")}</select><h3 lang="fr">${escaped(u.title)}</h3><p lang="fr">${escaped(u.text)}</p>${listenButton(u.text)}<form data-form="advanced-reading"><fieldset><legend lang="fr">${escaped(u.question)}</legend>${u.choices.map((c,i)=>`<label><input type="radio" name="choice" value="${i}" required> ${escaped(c)}</label>`).join("")}</fieldset><button class="button">Check comprehension</button></form><p id="advanced-feedback" role="status"></p></section><section class="section card"><h3>Writing workshop</h3><label for="advanced-draft" lang="fr">${escaped(u.writing)}</label><textarea id="advanced-draft" lang="fr" rows="9" maxlength="5000">${escaped(data.extended?.drafts?.[u.id]?.text||"")}</textarea><p id="advanced-count" aria-live="polite">${wordCount(data.extended?.drafts?.[u.id]?.text||"")} words</p><h4>Self-review checklist</h4>${u.criteria.map(c=>`<label><input type="checkbox"> ${escaped(c)}</label>`).join("")}<p class="note">Self-assessment only. Drafts are saved to your current learner profile; signed-in drafts are queued for sync.</p></section>`;
 }
-app.addEventListener("input",event=>{if(event.target.id==="advanced-draft")document.querySelector("#advanced-count").textContent=wordCount(event.target.value)+" words";});
+app.addEventListener("input",event=>{if(event.target.id==="advanced-draft"){document.querySelector("#advanced-count").textContent=wordCount(event.target.value)+" words";saveExtended("drafts",advancedUnits[advancedIndex].id,{text:event.target.value});}});
 let activeScene=null,sceneNode=0,sceneFeedback="",sceneDone=false,sceneAttempts=0,sceneCorrect=0;
 function immersion(){
  if(!activeScene)return intro("Paris immersion","Choose a conversation and practice contextual French.")+`<section class="card"><ul class="rows">${scenarios.map(s=>`<li><strong>${s.level} · ${escaped(s.title)}</strong>${btn("scene","Start conversation",s.id,"ghost")}</li>`).join("")}</ul></section>`;
@@ -646,7 +648,7 @@ function startRecognition(){
  if(!C||!out||recognition)return;
  stopPlayback();const r=new C();recognition=r;r.lang="fr-FR";r.interimResults=false;r.continuous=false;
  const expected=listeningPhrases[listeningIndex].fr;
- r.onresult=e=>{if(recognition!==r)return;const actual=e.results[0][0].transcript;const score=transcriptMatch(expected,actual);out.textContent="Recognized: "+actual+" · Word match: "+score.similarity+"%. Expected: "+expected;};
+ r.onresult=e=>{if(recognition!==r)return;const actual=e.results[0][0].transcript;const score=transcriptMatch(expected,actual);saveExtended("results","listening."+listeningPhrases[listeningIndex].id+"-repeat",{score:score.similarity});out.textContent="Recognized: "+actual+" · Word match: "+score.similarity+"%. Expected: "+expected;};
  r.onerror=e=>{if(recognition===r)out.textContent="Recognition unavailable: "+e.error;};
  r.onend=()=>{if(recognition===r)recognition=null;};
  try{r.start();out.textContent="Listening…";}catch{recognition=null;out.textContent="Could not start microphone.";}
@@ -682,7 +684,7 @@ document.addEventListener("click",event=>{
   if(action==="go")go(value);
   if(action==="scene"){activeScene=scenarios.find(s=>s.id===value)||null;sceneNode=0;sceneFeedback="";sceneDone=false;sceneAttempts=0;sceneCorrect=0;go("immersion");return;}
   if(action==="scene-exit"){activeScene=null;go("immersion");return;}
-  if(action==="scene-choice"&&page==="immersion"&&activeScene&&!sceneDone){const result=respond(activeScene,sceneNode,Number(value));sceneAttempts++;sceneCorrect+=Number(result.correct);sceneFeedback=(result.correct?"Correct. ":"Try again. ")+result.feedback;sceneDone=result.complete;if(!sceneDone)sceneNode=result.next;render();return;}
+  if(action==="scene-choice"&&page==="immersion"&&activeScene&&!sceneDone){const result=respond(activeScene,sceneNode,Number(value));sceneAttempts++;sceneCorrect+=Number(result.correct);sceneFeedback=(result.correct?"Correct. ":"Try again. ")+result.feedback;sceneDone=result.complete;if(sceneDone)saveExtended("results","immersion."+activeScene.id,{score:Math.round(100*sceneCorrect/sceneAttempts)});if(!sceneDone)sceneNode=result.next;render();return;}
   if(action==="adaptive-review"){const [t,v]=value.split(".");if(tenses.includes(t)&&verbs.includes(v)){selectedTense=t;selectedVerb=v;go("grammar");}return;}
   if(button.dataset.account){void accountAction(button.dataset.account);return;}
   if(action==="grammar"){page="grammar";grammarIndex=Number(value);grammarResults=null;render(true);}
@@ -697,9 +699,9 @@ document.addEventListener("click",event=>{
 app.addEventListener("change",event=>{if(event.target.id==="advanced-unit"){advancedIndex=Number(event.target.value);render();}else if(event.target.id==="listen-mode"){listeningMode=event.target.value;render();}else if(event.target.id==="tense-choice"){selectedTense=event.target.value;render();}else if(event.target.id==="verb-choice"){selectedVerb=event.target.value;render();}});
 app.addEventListener("submit",event=>{
   event.preventDefault();
-  if(event.target.dataset.form==="advanced-reading"){const u=advancedUnits[advancedIndex];const r=assessReading(u,Number(new FormData(event.target).get("choice")));document.querySelector("#advanced-feedback").textContent=(r.correct?"Correct. ":"Try again. ")+r.feedback;return;}
-  if(event.target.dataset.form==="dictation"){const p=listeningPhrases[listeningIndex];const score=transcriptMatch(p.fr,new FormData(event.target).get("answer"));document.querySelector("#listen-feedback").textContent="Word match: "+score.similarity+"%. Expected: "+p.fr;return;}
-  if(event.target.dataset.form==="conjugation"){if(event.target.dataset.graded==="true")return;event.target.dataset.graded="true";const questions=conjugationExercises(selectedVerb,selectedTense);new FormData(event.target).getAll("answer").forEach((v,i)=>{const correct=gradeGrammar(v,questions[i].answers);grammarMastery=recordAttempt(grammarMastery,questions[i].id,correct);event.target.querySelector(`[data-feedback="${i}"]`).textContent=correct?"Correct":questions[i].explanation;});data.extended=mergeExtended(data.extended,{grammar:grammarMastery});persist();const saved=accountUser||saveMastery(localStorage,grammarMastery);notice.textContent=saved?(accountUser?"Grammar progress queued for sync":"Grammar progress saved"):"Progress could not be saved";event.target.querySelector("button[type=submit],button:not([type])").disabled=true;return;}
+  if(event.target.dataset.form==="advanced-reading"){const u=advancedUnits[advancedIndex];const r=assessReading(u,Number(new FormData(event.target).get("choice")));saveExtended("results","reading."+u.id,{score:r.correct?100:0});document.querySelector("#advanced-feedback").textContent=(r.correct?"Correct. ":"Try again. ")+r.feedback;return;}
+  if(event.target.dataset.form==="dictation"){const p=listeningPhrases[listeningIndex];const score=transcriptMatch(p.fr,new FormData(event.target).get("answer"));saveExtended("results","listening."+p.id+"-dictation",{score:score.similarity});document.querySelector("#listen-feedback").textContent="Word match: "+score.similarity+"%. Expected: "+p.fr;return;}
+  if(event.target.dataset.form==="conjugation"){if(event.target.dataset.graded==="true")return;event.target.dataset.graded="true";const questions=conjugationExercises(selectedVerb,selectedTense);new FormData(event.target).getAll("answer").forEach((v,i)=>{const correct=gradeGrammar(v,questions[i].answers);grammarMastery=recordAttempt(grammarMastery,questions[i].id,correct);event.target.querySelector(`[data-feedback="${i}"]`).textContent=correct?"Correct":questions[i].explanation;});data.extended=mergeExtended(data.extended,{grammar:grammarMastery});persist();const saved=accountUser||storageAvailable;notice.textContent=saved?(accountUser?"Grammar progress queued for sync":"Grammar progress saved"):"Progress could not be saved";event.target.querySelector("button[type=submit],button:not([type])").disabled=true;return;}
   if(event.target.dataset.form==="grammar"){checkGrammar(event.target);return;}
   if(!session||session.result)return;
   const input=event.target.elements.answer;

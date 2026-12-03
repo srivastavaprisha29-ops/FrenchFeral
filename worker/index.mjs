@@ -8,12 +8,12 @@ function sanitizeProgress(raw){
   const date = value => typeof value==="string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
   const total = count(raw?.total);
   const result = {version:2,total,passed:Math.min(total,count(raw?.passed)),mastery:{},items:{},daily:null,lastDay:date(raw?.lastDay)?raw.lastDay:null,streak:count(raw?.streak)};
-  for(let id=0;id<24;id++){
+  for(let id=0;id<30;id++){
     if([1,2].includes(raw?.mastery?.[id]))result.mastery[id]=raw.mastery[id];
     if(typeof raw?.items?.[id]?.weak==="boolean")result.items[id]={weak:raw.items[id].weak};
   }
   const daily=raw?.daily;
-  if(Number.isInteger(daily?.id) && daily.id>=0 && daily.id<24 && date(daily.day)){
+  if(Number.isInteger(daily?.id) && daily.id>=0 && daily.id<30 && date(daily.day)){
     result.daily={id:daily.id,day:daily.day,complete:daily.complete===true};
   }
   result.extended=cleanExtended(raw?.extended);

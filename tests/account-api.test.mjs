@@ -23,3 +23,30 @@ test("account isolation, stale writes, reset and deletion",async()=>{
  assert.equal((await (await call("a")).json()).progress,null);
  }finally{db.close();}
 });
+
+import {mergeExtendedDelta} from "../curriculum/persistence.mjs";
+test("two clients resolve revision conflict without losing vocabulary attempts",async()=>{
+ const db=new DatabaseSync(":memory:");db.exec(schema);
+ const env={DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
+ const call=(method="GET",body)=>worker.fetch(new Request("https://example.test/api/progress",{method,headers:{"oai-authenticated-user-email":"a@example.test","oai-authenticated-user-id":"a",Origin:"https://example.test","X-Learner":"a","Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}),env);
+ const entry=(attempts,correct,last)=>({attempts,correct,last,streak:correct?1:0,due:last});
+ try{
+ const initial=await (await call("PUT",{revision:0,generation:"",progress:{extended:{vocabulary:{"v0-0":entry(1,1,1)}}}})).json();
+ const a={...initial.progress,extended:{...initial.progress.extended,vocabulary:{"v0-0":entry(2,2,2)}}};
+ const b={...initial.progress,extended:{...initial.progress.extended,vocabulary:{"v0-0":entry(2,1,3)}}};
+ const request=progress=>({revision:initial.revision,generation:initial.generation,progress});
+ assert.equal((await call("PUT",request(a))).status,200);
+ assert.equal((await call("PUT",request(b))).status,409);
+ const current=await (await call()).json();
+ const merged={...current.progress,extended:mergeExtendedDelta(current.progress.extended,initial.progress.extended,b.extended)};
+ const retry={revision:current.revision,generation:current.generation,progress:merged};
+ assert.equal((await call("PUT",retry)).status,200);
+ assert.equal((await call("PUT",retry)).status,409);
+ const saved=await (await call()).json();
+ assert.equal(saved.progress.extended.vocabulary["v0-0"].attempts,3);
+ assert.equal(saved.progress.extended.vocabulary["v0-0"].correct,2);
+ const reset=await (await call("PUT",{revision:saved.revision,generation:saved.generation,reset:true})).json();
+ assert.deepEqual(reset.progress.extended.vocabulary,{});
+ assert.equal((await call("PUT",retry)).status,409);
+ }finally{db.close();}
+});

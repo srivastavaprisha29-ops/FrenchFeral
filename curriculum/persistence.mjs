@@ -11,7 +11,7 @@ export function cleanExtended(raw){
  out.vocabulary[id]={attempts:v.attempts,correct:v.correct,streak:v.streak,last:v.last,due:v.due};
  }
  for(const [id,v] of Object.entries(raw?.results||{}).slice(0,40)){
- if(!/^(listening|immersion|reading)\.[a-z-]{1,24}$/.test(id)||!v||!count(v.score)||v.score>100||!time(v.last))continue;
+ if(!/^(listening|immersion|reading|placement)\.[a-z-]{1,24}$/.test(id)||!v||!count(v.score)||v.score>100||!time(v.last))continue;
  out.results[id]={score:v.score,last:v.last};
  }
  for(const id of ["research","email","argument","professional","transport","media","culture","internship"]){const v=raw?.drafts?.[id];if(v&&typeof v.text==="string"&&time(v.last))out.drafts[id]={text:v.text.slice(0,5000),last:v.last};}

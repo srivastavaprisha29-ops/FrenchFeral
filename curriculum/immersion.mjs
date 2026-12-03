@@ -271,6 +271,290 @@ export const scenarios=[
         "feedback": "De is followed by the infinitive here."
       }
     ]
-  }
+  },
+{
+  "id": "debate",
+  "title": "Public policy debate",
+  "level": "B2",
+  "nodes": [
+    {
+      "prompt": "Faut-il limiter la circulation automobile en centre-ville ?",
+      "feedback": "À condition de introduces a condition with an infinitive.",
+      "choices": [
+        {
+          "text": "Il me semble souhaitable de réduire la circulation, à condition de renforcer les transports publics.",
+          "correct": true,
+          "next": 1
+        },
+        {
+          "text": "Il suffit de supprimer les voitures sans envisager d’alternative.",
+          "correct": false,
+          "next": 0
+        }
+      ]
+    },
+    {
+      "prompt": "Mais cette mesure risque de pénaliser certains travailleurs.",
+      "feedback": "Acknowledge a counterargument before proposing a compromise.",
+      "choices": [
+        {
+          "text": "Cette difficulté ne mérite aucune discussion.",
+          "correct": false,
+          "next": 1
+        },
+        {
+          "text": "Je reconnais cette difficulté ; néanmoins, des dérogations ciblées pourraient être envisagées.",
+          "correct": true,
+          "next": 2
+        }
+      ]
+    },
+    {
+      "prompt": "Comment mesureriez-vous les résultats ?",
+      "feedback": "Use the conditional to describe a proposed evaluation.",
+      "choices": [
+        {
+          "text": "Je comparerais la qualité de l’air et les temps de trajet avant et après l’expérimentation.",
+          "correct": true,
+          "next": 3
+        },
+        {
+          "text": "Je déciderais des résultats avant de recueillir les données.",
+          "correct": false,
+          "next": 2
+        }
+      ]
+    },
+    {
+      "prompt": "Quelle serait votre conclusion ?",
+      "feedback": "Préconiser expresses a reasoned recommendation.",
+      "choices": [
+        {
+          "text": "Je tirerais une conclusion définitive sans évaluation.",
+          "correct": false,
+          "next": 3
+        },
+        {
+          "text": "Je préconiserais une expérimentation limitée avant toute généralisation.",
+          "correct": true,
+          "next": null
+        }
+      ]
+    }
+  ]
+},
+{
+  "id": "presentation",
+  "title": "Research presentation",
+  "level": "B2",
+  "nodes": [
+    {
+      "prompt": "Quelle est la contribution principale de votre étude ?",
+      "feedback": "Qualify claims by the tested conditions.",
+      "choices": [
+        {
+          "text": "Notre étude propose une méthode qui réduit le temps de traitement sans compromettre la précision dans les conditions testées.",
+          "correct": true,
+          "next": 1
+        },
+        {
+          "text": "Notre méthode est forcément supérieure dans toutes les situations.",
+          "correct": false,
+          "next": 0
+        }
+      ]
+    },
+    {
+      "prompt": "Comment avez-vous vérifié cette hypothèse ?",
+      "feedback": "Afin de introduces purpose.",
+      "choices": [
+        {
+          "text": "Nous avons choisi uniquement les résultats favorables.",
+          "correct": false,
+          "next": 1
+        },
+        {
+          "text": "Nous avons comparé les méthodes sur les mêmes données afin de limiter les biais.",
+          "correct": true,
+          "next": 2
+        }
+      ]
+    },
+    {
+      "prompt": "Quelles sont les limites de votre approche ?",
+      "feedback": "Bien que takes the subjunctive.",
+      "choices": [
+        {
+          "text": "Bien que les résultats soient encourageants, notre échantillon reste limité.",
+          "correct": true,
+          "next": 3
+        },
+        {
+          "text": "Les résultats encourageants prouvent que notre étude n’a aucune limite.",
+          "correct": false,
+          "next": 2
+        }
+      ]
+    },
+    {
+      "prompt": "Que comptez-vous faire ensuite ?",
+      "feedback": "The conditional expresses a proposed next step.",
+      "choices": [
+        {
+          "text": "Nous éviterons toute vérification supplémentaire.",
+          "correct": false,
+          "next": 3
+        },
+        {
+          "text": "Nous souhaiterions reproduire l’expérience sur un ensemble de données indépendant.",
+          "correct": true,
+          "next": null
+        }
+      ]
+    }
+  ]
+},
+{
+  "id": "negotiation",
+  "title": "Professional negotiation",
+  "level": "B2",
+  "nodes": [
+    {
+      "prompt": "Nous aimerions avancer la date de livraison.",
+      "feedback": "Il faudrait expresses a recommendation.",
+      "choices": [
+        {
+          "text": "Je comprends votre contrainte, mais il faudrait revoir le périmètre du projet.",
+          "correct": true,
+          "next": 1
+        },
+        {
+          "text": "Nous accepterons n’importe quel délai sans modifier le travail.",
+          "correct": false,
+          "next": 0
+        }
+      ]
+    },
+    {
+      "prompt": "Quelles tâches pourraient être reportées ?",
+      "feedback": "Tout en plus present participle expresses simultaneous action.",
+      "choices": [
+        {
+          "text": "Nous supprimerions tous les tests pour gagner du temps.",
+          "correct": false,
+          "next": 1
+        },
+        {
+          "text": "Nous pourrions différer les fonctionnalités secondaires tout en maintenant les tests essentiels.",
+          "correct": true,
+          "next": 2
+        }
+      ]
+    },
+    {
+      "prompt": "Et si le client refuse cette proposition ?",
+      "feedback": "Dans ce cas introduces a conditional response.",
+      "choices": [
+        {
+          "text": "Dans ce cas, je suggérerais de négocier une livraison en deux étapes.",
+          "correct": true,
+          "next": 3
+        },
+        {
+          "text": "Nous ne lui expliquerons pas les conséquences.",
+          "correct": false,
+          "next": 2
+        }
+      ]
+    },
+    {
+      "prompt": "Pouvons-nous formaliser cet accord ?",
+      "feedback": "Afin que takes the subjunctive.",
+      "choices": [
+        {
+          "text": "Oui, inutile de préciser les engagements.",
+          "correct": false,
+          "next": 3
+        },
+        {
+          "text": "Oui, récapitulons les engagements afin que chacun puisse les valider.",
+          "correct": true,
+          "next": null
+        }
+      ]
+    }
+  ]
+},
+{
+  "id": "seminar",
+  "title": "University seminar",
+  "level": "B2",
+  "nodes": [
+    {
+      "prompt": "Êtes-vous d’accord avec l’interprétation de l’auteur ?",
+      "feedback": "Nuancer means to qualify a claim.",
+      "choices": [
+        {
+          "text": "J’en partage certains aspects, mais je nuancerais sa conclusion.",
+          "correct": true,
+          "next": 1
+        },
+        {
+          "text": "Je refuse de lire les arguments de l’auteur.",
+          "correct": false,
+          "next": 0
+        }
+      ]
+    },
+    {
+      "prompt": "Sur quels éléments fondez-vous votre réserve ?",
+      "feedback": "Ce qui refers to the preceding proposition.",
+      "choices": [
+        {
+          "text": "Je ne suis pas d’accord, donc son argument est faux.",
+          "correct": false,
+          "next": 1
+        },
+        {
+          "text": "L’auteur s’appuie sur un seul exemple, ce qui limite la portée de son argument.",
+          "correct": true,
+          "next": 2
+        }
+      ]
+    },
+    {
+      "prompt": "Une autre interprétation serait-elle possible ?",
+      "feedback": "Dans lequel introduces a relative clause.",
+      "choices": [
+        {
+          "text": "On pourrait également tenir compte du contexte historique dans lequel le texte a été rédigé.",
+          "correct": true,
+          "next": 3
+        },
+        {
+          "text": "Il n’existe jamais plusieurs interprétations d’un texte.",
+          "correct": false,
+          "next": 2
+        }
+      ]
+    },
+    {
+      "prompt": "Comment résumeriez-vous votre position ?",
+      "feedback": "Sans plus infinitive expresses an action not taken.",
+      "choices": [
+        {
+          "text": "Je répéterais mon désaccord sans justification.",
+          "correct": false,
+          "next": 3
+        },
+        {
+          "text": "Sans rejeter l’analyse initiale, je proposerais de l’élargir à d’autres perspectives.",
+          "correct": true,
+          "next": null
+        }
+      ]
+    }
+  ]
+}
 ];
 export function respond(scene,node,choice){const turn=scene?.nodes[node],selected=turn?.choices[choice];if(!selected)throw new RangeError("Invalid dialogue choice");return {correct:selected.correct,next:selected.next,feedback:turn.feedback,complete:selected.next===null};}

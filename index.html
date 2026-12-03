@@ -68,6 +68,13 @@ fieldset{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px
 .card,main,nav{min-width:0;overflow-wrap:anywhere}
 @media(max-width:760px){.top{display:flex;flex-direction:column;align-items:stretch;gap:12px}.shell{width:calc(100% - 32px)}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}nav button{padding:8px 4px;font-size:.9rem}.header-cta{align-self:flex-start}.progress-grid{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}.actions>*{max-width:100%}h1{font-size:clamp(2.5rem,12vw,4rem)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+form[data-form="placement"] fieldset{margin:0 0 16px}
+form[data-form="placement"] fieldset label{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 8px;cursor:pointer}
+form[data-form="placement"] input[type="radio"]{flex:0 0 auto;width:20px;height:20px;accent-color:var(--green)}
+form[data-form="vocabulary"] input,form[data-form="dictation"] input{display:block;width:100%;max-width:100%;min-height:44px;margin:8px 0 12px;font:inherit}
+@media(max-width:400px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-actions>.button{width:100%}}
+@media(forced-colors:active){:where(a,button,input,select,textarea):focus-visible{outline:3px solid Highlight}.meter{border:1px solid CanvasText}}
 </style></head><body>
 <a class="skip-link" href="#app">Skip to learning content</a><header><div class="shell top"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span>FrenchFeral</div><nav aria-label="Main navigation"><button data-page="today">Today</button><button data-page="lessons">Lessons</button><button data-page="grammar">Grammar</button><button data-page="vocabulary">Vocabulary</button><button data-page="placement">Placement</button><button data-page="listening">Listening</button><button data-page="immersion">Paris</button><button data-page="advanced">Advanced</button><button data-page="review">Review</button><button data-page="progress">Dashboard</button><button data-page="account">Account</button></nav><button class="button header-cta" data-action="daily">Start practice <span aria-hidden="true">→</span></button></div></header>
 <main id="app" class="shell" tabindex="-1"></main><div id="notice" class="sr" role="status"></div>
@@ -675,7 +682,7 @@ function vocabulary(){
  const state=cleanExtended(data.extended).vocabulary;
  const word=nextWord(state,level());
  const eligible=deck.filter(w=>w.level<=level());
- return intro("Vocabulary","Recall words and phrases at spaced intervals.")+ `<section class="card"><p>${eligible.filter(w=>state[w.id]).length}/${eligible.length} practiced · ${eligible.filter(w=>state[w.id]?.due<=Date.now()).length} due</p><label for="vocab-direction">Translate into</label><select id="vocab-direction"><option value="fr" ${vocabDirection==="fr"?"selected":""}>French</option><option value="en" ${vocabDirection==="en"?"selected":""}>English</option></select>${word?`<form data-form="vocabulary" data-word="${word.id}"><h3>${escaped(vocabDirection==="fr"?word.en:word.fr)}</h3><label for="vocab-answer">Your translation</label><input id="vocab-answer" name="answer" required autocomplete="off"><button class="button">Check word</button></form><p id="vocab-feedback" role="status"></p><button id="vocab-next" type="button" hidden>Next word</button>`:"<p>All available words are reviewed. Come back when revision is due.</p>"}</section>`;
+ return intro("Vocabulary","Recall words and phrases at spaced intervals.")+ `<section class="card"><p>${eligible.filter(w=>state[w.id]).length}/${eligible.length} practiced · ${eligible.filter(w=>state[w.id]?.due<=Date.now()).length} due</p><label for="vocab-direction">Translate into</label><select id="vocab-direction"><option value="fr" ${vocabDirection==="fr"?"selected":""}>French</option><option value="en" ${vocabDirection==="en"?"selected":""}>English</option></select>${word?`<form data-form="vocabulary" data-word="${word.id}"><h3 lang="${vocabDirection==="fr"?"en":"fr"}">${escaped(vocabDirection==="fr"?word.en:word.fr)}</h3><label for="vocab-answer">Your translation</label><input id="vocab-answer" name="answer" lang="${vocabDirection}" required autocomplete="off"><button class="button">Check word</button></form><p id="vocab-feedback" role="status"></p><button id="vocab-next" type="button" hidden>Next word</button>`:"<p>All available words are reviewed. Come back when revision is due.</p>"}</section>`;
 }
 document.addEventListener("change",e=>{if(e.target.id==="vocab-direction"){vocabDirection=e.target.value;render();}});
 function render(focus=false){
@@ -695,10 +702,10 @@ function go(destination){session=null;grammarIndex=null;grammarResults=null;page
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
   if(!button)return;
-  if(button.id==="vocab-next"){render();return;}
+  if(button.id==="vocab-next"){render();(document.querySelector("#vocab-answer")||app).focus();return;}
   if(button.id==="speech-start"){startRecognition();return;}
   if(button.id==="speech-stop"){cancelRecognition();document.querySelector("#listen-feedback").textContent="Microphone stopped.";return;}
-  if(button.id==="listen-next"){listeningIndex=(listeningIndex+1)%listeningPhrases.length;render();return;}
+  if(button.id==="listen-next"){listeningIndex=(listeningIndex+1)%listeningPhrases.length;render();(document.querySelector("#dictation-answer")||document.querySelector("#speech-start")||app).focus();return;}
   const {page:destination,action,value,audio}=button.dataset;
   if(destination)go(destination);
   if(audio){

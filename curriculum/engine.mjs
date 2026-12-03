@@ -11,7 +11,7 @@ export const curriculum = Object.freeze(lessons.map((lesson,index)=>Object.freez
   cefr:levelMap[lesson.level],
   title:lesson.title,
   conceptIds:Object.freeze(["communication."+slug(lesson.title), ...lesson.vocab.map(([word])=>"vocabulary."+slug(word))]),
-  prerequisites:index===0||index===12||index===18?Object.freeze([]):Object.freeze([ "lesson."+String(index).padStart(2,"0")+"."+slug(lessons[index-1].fr) ]),
+  prerequisites:index===0||index===12||index===18||index===24?Object.freeze([]):Object.freeze([ "lesson."+String(index).padStart(2,"0")+"."+slug(lessons[index-1].fr) ]),
   exerciseId:"exercise.lesson."+String(index+1).padStart(2,"0")
 })));
 export const grammarConcepts = Object.freeze(grammarChapters.map((chapter,index)=>Object.freeze({

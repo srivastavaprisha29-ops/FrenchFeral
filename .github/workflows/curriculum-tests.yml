@@ -12,3 +12,8 @@ jobs:
           node-version: '22'
       - run: node --test tests/*.test.mjs
       - run: node scripts/build.mjs
+      - name: Check frontend module syntax
+        run: |
+          node --input-type=module -e 'import {readFileSync,writeFileSync} from "node:fs"; const html=readFileSync("index.html","utf8"); const match=html.match(/<script type="module">([\s\S]*?)<\/script>/); if(!match)throw Error("Missing module"); writeFileSync("/tmp/frenchferal-front.mjs",match[1]);'
+          node --check /tmp/frenchferal-front.mjs
+          node --check dist/server/index.js

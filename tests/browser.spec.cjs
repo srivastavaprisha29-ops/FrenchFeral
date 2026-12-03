@@ -87,3 +87,40 @@ test("placement and vocabulary survive guest reload",async({page})=>{
  await expect(page.locator("#app")).toContainText("Recommended: B2");
  expect(errors).toEqual([]);
 });
+
+test("vocabulary incorrect recall remains due and can recover",async({page})=>{
+ await page.goto("http://127.0.0.1:8765/");
+ await page.getByRole("navigation").getByRole("button",{name:"Vocabulary",exact:true}).click();
+ const form=page.locator('form[data-form="vocabulary"]');
+ const id=await form.getAttribute("data-word");
+ const word=await page.evaluate(async id=>(await import("/curriculum/vocabulary.mjs")).deck.find(w=>w.id===id),id);
+ await page.locator("#vocab-answer").fill("incorrect test response");
+ await page.getByRole("button",{name:"Check word"}).click();
+ await expect(page.locator("#vocab-feedback")).toContainText("Review:");
+ await expect(form.locator("button")).toBeDisabled();
+ await page.locator("#vocab-next").click();
+ await expect(form).toHaveAttribute("data-word",id);
+ await page.locator("#vocab-answer").fill(word.fr);
+ await page.getByRole("button",{name:"Check word"}).click();
+ await expect(page.locator("#vocab-feedback")).toContainText("Correct.");
+ await page.locator("#vocab-next").click();
+ await expect(form).not.toHaveAttribute("data-word",id);
+});
+test("B2 conversation supports incorrect answer recovery",async({page})=>{
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.goto("http://127.0.0.1:8765/");
+ const scenes=await page.evaluate(async()=> (await import("/curriculum/immersion.mjs")).scenarios);
+ const scene=scenes.find(s=>s.level==="B2");
+ await page.getByRole("navigation").getByRole("button",{name:"Paris",exact:true}).click();
+ await page.locator('button[data-action="scene"][data-value="'+scene.id+'"]').click();
+ const choice=i=>page.locator('button[data-action="scene-choice"][data-value="'+i+'"]');
+ for(const [i,node] of scene.nodes.entries()){
+ if(i===0){await choice(node.choices.findIndex(c=>!c.correct)).click();await expect(choice(node.choices.findIndex(c=>c.correct))).toBeVisible();}
+ await choice(node.choices.findIndex(c=>c.correct)).click();
+ }
+ await expect(page.locator("#app")).toContainText("Conversation complete");
+ await page.reload();
+ await page.getByRole("navigation").getByRole("button",{name:"Dashboard",exact:true}).click();
+ await expect(page.locator("#app")).toContainText("80%");
+ expect(errors).toEqual([]);
+});

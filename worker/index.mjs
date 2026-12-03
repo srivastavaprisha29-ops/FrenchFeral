@@ -16,6 +16,7 @@ function sanitizeProgress(raw){
   if(Number.isInteger(daily?.id) && daily.id>=0 && daily.id<12 && date(daily.day)){
     result.daily={id:daily.id,day:daily.day,complete:daily.complete===true};
   }
+  result.extended=cleanExtended(raw?.extended);
   return result;
 }
 
@@ -33,7 +34,7 @@ async function progress(request,db,userId,url){
   }
   if(!request.headers.get("Content-Type")?.startsWith("application/json"))return json({error:"Expected JSON."},415);
   const input=await request.text();
-  if(input.length>8192)return json({error:"Progress payload is too large."},413);
+  if(input.length>262144)return json({error:"Progress payload is too large."},413);
   let body;
   try{body=JSON.parse(input);}catch{return json({error:"Invalid JSON."},400);}
   if(!Number.isSafeInteger(body?.revision) || body.revision<0 || typeof body.generation!=="string")return json({error:"Invalid progress version."},400);

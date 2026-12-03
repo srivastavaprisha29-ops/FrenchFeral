@@ -27,5 +27,5 @@ test("WCAG automated audit across learning views",async({page},info)=>{
  findings.push({view:name,violations:r.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>n.target)}))});
  }
  await info.attach("accessibility-audit",{body:JSON.stringify(findings,null,2),contentType:"application/json"});
- expect(findings.flatMap(v=>v.violations.filter(x=>x.impact==="critical").map(x=>({view:v.view,...x})))).toEqual([]);
+ expect(findings.flatMap(v=>v.violations.map(x=>({view:v.view,...x})))).toEqual([]);
 });

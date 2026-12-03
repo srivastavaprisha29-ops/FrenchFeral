@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const sources = ["index.html","account.js","curriculum/content.mjs","curriculum/engine.mjs","curriculum/grammar.mjs","curriculum/mastery.mjs","curriculum/dashboard.mjs","curriculum/daily-plan.mjs","curriculum/listening.mjs","curriculum/immersion.mjs","curriculum/advanced.mjs","curriculum/persistence.mjs","curriculum/vocabulary.mjs","curriculum/placement.mjs","cafe.webp","campus.webp","library.webp","metro.webp","paper.webp","paris-collage.webp"];
+const sources = ["index.html","account.js","curriculum/content.mjs","curriculum/engine.mjs","curriculum/grammar.mjs","curriculum/mastery.mjs","curriculum/dashboard.mjs","curriculum/daily-plan.mjs","curriculum/listening.mjs","curriculum/immersion.mjs","curriculum/advanced.mjs","curriculum/persistence.mjs","curriculum/vocabulary.mjs","curriculum/placement.mjs","curriculum/progression.mjs","cafe.webp","campus.webp","library.webp","metro.webp","paper.webp","paris-collage.webp"];
 const assets = Object.fromEntries(await Promise.all(sources.map(async name => {
   const file = await readFile(new URL(name,root));
   return ["/"+name,file.toString("base64")];

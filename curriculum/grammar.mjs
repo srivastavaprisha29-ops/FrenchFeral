@@ -12,7 +12,7 @@ const futureStems={"être":"ser",avoir:"aur",aller:"ir",faire:"fer"};
 const participles={"être":"été",avoir:"eu",aller:"allé",faire:"fait",prendre:"pris"};
 const subj={"être":["sois","sois","soit","soyons","soyez","soient"],avoir:["aie","aies","ait","ayons","ayez","aient"],aller:["aille","ailles","aille","allions","alliez","aillent"],faire:["fasse","fasses","fasse","fassions","fassiez","fassent"]};
 const imperfectEnd=["ais","ais","ait","ions","iez","aient"];
-export function conjugate(verb,person,tense="present",feminine=false){
+export function conjugate(verb,person,tense="present",feminine=false,plural=person>=3){
  const p=present(verb,person);
  if(!tenses.includes(tense))throw new RangeError("Unsupported tense");
  const stem=verb==="être"?"ét":present(verb,3).slice(0,-3);
@@ -25,12 +25,12 @@ export function conjugate(verb,person,tense="present",feminine=false){
  case "conditionnel":return future+imperfectEnd[person];
  case "passe-compose":{
  const pp=participles[verb]??verb.slice(0,-2)+({er:"é",ir:"i",re:"u"}[regular[verb]]);
- return present(verb==="aller"?"être":"avoir",person)+" "+pp+(verb==="aller"?(feminine?"e":"")+(person>=3?"s":""):"");
+ return present(verb==="aller"?"être":"avoir",person)+" "+pp+(verb==="aller"?(feminine?"e":"")+(plural?"s":""):"");
  }
  case "subjonctif":return subj[verb]?.[person]??((person===3||person===4)?stem:present(verb,5).slice(0,-3))+["e","es","e","ions","iez","ent"][person];
  }
 }
-export function conjugationExercises(verb,tense="present"){return persons.map((person,i)=>{const answer=conjugate(verb,i,tense);return {id:tense+"."+verb+"."+i,prompt:person+" — "+verb,answer,answers:[...new Set([answer,conjugate(verb,i,tense,true)])],explanation:tense+": "+person+" → "+answer};});}
+export function conjugationExercises(verb,tense="present"){return persons.map((person,i)=>{const answer=conjugate(verb,i,tense);return {id:tense+"."+verb+"."+i,prompt:person+" — "+verb,answer,answers:[...new Set([answer,conjugate(verb,i,tense,true),...(verb==="aller"&&tense==="passe-compose"&&i===4?[conjugate(verb,i,tense,false,false),conjugate(verb,i,tense,true,false)]:[])])],explanation:tense+": "+person+" → "+answer};});}
 export function gradeGrammar(value,answers){
  const tidy=s=>String(s).normalize("NFC").toLowerCase().replace(/[’‘]/g,"'").trim().replace(/[.!?]+$/,"").trim().replace(/\s+/g," ");
  const actual=tidy(value);

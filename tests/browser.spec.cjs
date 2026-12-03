@@ -124,3 +124,16 @@ test("B2 conversation supports incorrect answer recovery",async({page})=>{
  await expect(page.locator("#app")).toContainText("80%");
  expect(errors).toEqual([]);
 });
+
+for(const fail of [false,true])test("legacy mastery migration preserves data on storage failure "+fail,async({page})=>{
+ await page.addInitScript(fail=>{
+ const legacy={"present.être.0":{attempts:2,correct:1,streak:0,due:1,last:1}};
+ localStorage.setItem("frenchferal.grammar.v1",JSON.stringify(legacy));
+ if(fail){const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==="frenchferal.v1")throw new Error("Simulated quota failure");return original.call(this,k,v);};}
+ },fail);
+ await page.goto("http://127.0.0.1:8765/");
+ await expect(page.locator("#app h1")).toBeVisible();
+ const state=await page.evaluate(()=>({legacy:localStorage.getItem("frenchferal.grammar.v1"),current:JSON.parse(localStorage.getItem("frenchferal.v1")||"{}")}));
+ if(fail)expect(state.legacy).not.toBeNull();
+ else{expect(state.legacy).toBeNull();expect(state.current.extended.grammar["present.être.0"].attempts).toBe(2);}
+});

@@ -189,11 +189,12 @@ async function useAccount(user){
   }
   if(epoch===accountEpoch){
     if(page==="practice")go("progress");
-    else if(["today","lessons","review","grammar","advanced","listening","immersion"].includes(page))render();
+    else if(["today","lessons","review","grammar","advanced","listening","immersion","vocabulary","placement"].includes(page))render();
     else accountViewChanged();
   }
 }
 
+window.addEventListener("online",()=>{if(accountReady&&accountUser)queueProgress();});
 function queueProgress(){
   if(!accountReady || !remoteProgress || !accountUser || syncJob)return;
   const epoch=accountEpoch;
@@ -266,6 +267,7 @@ async function accountAction(action){
       window.top.location.href="/signout-with-chatgpt?return_to=%2F";
       return;
     }
+    if(action==="import"&&JSON.stringify(cleanProgress(data))!==JSON.stringify(cleanProgress(remoteProgress.progress)))throw Error("Some progress is waiting to sync. Retry sync before importing.");
     const row=await progressRow();
     if(epoch!==accountEpoch)return;
     if(action==="import" && row.imported_guest)throw Error("Guest progress has already been imported into this account.");
@@ -681,7 +683,7 @@ function render(focus=false){
   stopPlayback();
   const views={today,lessons:library,grammar,vocabulary,placement,listening,immersion,advanced,review,progress,practice,account:accountPanel};
   app.classList.toggle("home",page==="today");
-  app.innerHTML=(!accountReady&&["grammar","advanced","listening","immersion","vocabulary"].includes(page))?intro("Loading progress","Please wait or retry your account connection.")+btn("go","Account","account"):views[page]();
+  app.innerHTML=(!accountReady&&["grammar","advanced","listening","immersion","vocabulary","placement"].includes(page))?intro("Loading progress","Please wait or retry your account connection.")+btn("go","Account","account"):views[page]();
   if(app.querySelector("#french-voice"))refreshVoices();
   document.querySelectorAll("header button[data-page]").forEach(button=>{
     if(button.dataset.page===page)button.setAttribute("aria-current","page");

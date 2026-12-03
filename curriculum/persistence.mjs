@@ -18,3 +18,22 @@ export function mergeExtended(remote,local){
  for(const group of ["grammar","results","drafts"])for(const [id,v] of Object.entries(b[group]))if(!a[group][id]||v.last>=a[group][id].last)a[group][id]=v;
  return a;
 }
+
+export function mergeExtendedDelta(remote,before,after,importing=false){
+ const a=cleanExtended(remote),b=cleanExtended(before),c=cleanExtended(after);
+ for(const [id,v] of Object.entries(c.grammar)){
+ const old=b.grammar[id],r=a.grammar[id];
+ if(JSON.stringify(old)===JSON.stringify(v))continue;
+ if(importing){if(!r||v.last>r.last)a.grammar[id]=v;continue;}
+ const attempts=Math.max(0,v.attempts-(old?.attempts||0)),correct=Math.max(0,v.correct-(old?.correct||0));
+ if(!attempts)continue;
+ const latest=!r||v.last>=r.last?v:r;
+ const total=Math.min(1000000000,(r?.attempts||0)+attempts);
+ a.grammar[id]={...latest,attempts:total,correct:Math.min(total,(r?.correct||0)+Math.min(attempts,correct))};
+ }
+ for(const group of ["results","drafts"])for(const [id,v] of Object.entries(c[group])){
+ if(JSON.stringify(b[group][id])===JSON.stringify(v))continue;
+ if(!a[group][id]||v.last>=a[group][id].last)a[group][id]=v;
+ }
+ return a;
+}

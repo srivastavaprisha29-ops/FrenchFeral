@@ -17,6 +17,6 @@ for(const profile of [{name:"desktop",width:1440,height:900,cpu:1},{name:"mobile
  samples.push({...metrics,views});
  }
  await info.attach("performance-"+profile.name,{body:JSON.stringify({profile,samples},null,2),contentType:"application/json"});
- for(const s of samples){expect(s.loadMs).toBeGreaterThan(0);expect(s.loadMs).toBeLessThan(10000);for(const v of s.views)expect(v.ms).toBeLessThan(3000);}
+ for(const s of samples){expect(s.transferBytes).toBeLessThan(1024*1024);expect(s.loadMs).toBeGreaterThan(0);expect(s.loadMs).toBeLessThan(2000);for(const v of s.views)expect(v.ms).toBeLessThan(1000);}
  });
 }

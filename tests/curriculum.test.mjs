@@ -4,8 +4,8 @@ import { lessons, grammarChapters } from "../curriculum/content.mjs";
 import { curriculum, exerciseBank, evaluateAnswer, validateCurriculum } from "../curriculum/engine.mjs";
 
 test("existing numeric lesson IDs remain stable", () => {
-  assert.equal(lessons.length, 18);
-  assert.deepEqual(lessons.map(lesson => lesson.id), Array.from({length:18}, (_,i)=>i));
+  assert.equal(lessons.length, 24);
+  assert.deepEqual(lessons.map(lesson => lesson.id), Array.from({length:24}, (_,i)=>i));
 });
 test("curriculum and exercises have stable unique identifiers and valid prerequisites", () => {
   assert.deepEqual(validateCurriculum(curriculum, exerciseBank), []);
@@ -27,4 +27,6 @@ test("unanswered and unknown exercise are not accepted",()=>{
   assert.throws(()=>evaluateAnswer("oui",{id:"no",answers:[]}),/accepted answers/);
 });
 
-test("new A1 lessons preserve original IDs",()=>{assert.equal(lessons[0].title,"Finding your classroom");assert.equal(lessons.slice(12).length,6);assert.ok(lessons.slice(12).every(l=>l.level===1&&l.vocab.length>=3&&l.answers.length));});
+test("new A1 lessons preserve original IDs",()=>{assert.equal(lessons[0].title,"Finding your classroom");assert.equal(lessons.slice(12,18).length,6);assert.ok(lessons.slice(12,18).every(l=>l.level===1&&l.vocab.length>=3&&l.answers.length));});
+
+test("A2 additions preserve existing IDs",()=>{assert.equal(lessons[12].title,"Introducing yourself");assert.equal(lessons.slice(18).length,6);assert.ok(lessons.slice(18).every(l=>l.level===2&&l.vocab.length>=3&&l.answers.length));});

@@ -1,0 +1,12 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {lessons} from "../curriculum/content.mjs";
+import {deck,attemptWord} from "../curriculum/vocabulary.mjs";
+import {questions,assessPlacement} from "../curriculum/placement.mjs";
+import {pathway} from "../curriculum/progression.mjs";
+import {advancedUnits} from "../curriculum/advanced.mjs";
+import {scenarios,respond} from "../curriculum/immersion.mjs";
+import {cleanExtended,mergeExtendedDelta} from "../curriculum/persistence.mjs";
+test("complete curriculum survives serialization",()=>{const vocabulary=Object.fromEntries(deck.map(w=>[w.id,attemptWord({},w.id,true,1)[w.id]]));const results=Object.fromEntries([...advancedUnits.map(u=>["reading."+u.id,{score:100,last:1}]),...scenarios.map(s=>["immersion."+s.id,{score:100,last:1}]),["placement.diagnostic",{score:100,last:1}]]);const state=cleanExtended({vocabulary,results});assert.deepEqual(state.vocabulary,vocabulary);assert.deepEqual(state.results,results);assert.deepEqual(cleanExtended(JSON.parse(JSON.stringify(state))),state);assert.equal(pathway({extended:state}).b2PracticeComplete,true);});
+test("placement and earned progress remain independent",()=>{const r=assessPlacement(questions.map(q=>q.correct));assert.equal(r.recommendation,"B2");const extended=cleanExtended({results:{"placement.diagnostic":{score:100,last:1}}});assert.equal(pathway({extended}).earned,1);assert.equal(pathway({extended}).active,4);const mastery=Object.fromEntries(lessons.map(l=>[l.id,2]));assert.equal(pathway({mastery,extended}).earned,4);});
+test("concurrent vocabulary attempts preserve counts",()=>{const id=deck[0].id;const base=attemptWord({},id,true,1);const remote=attemptWord(base,id,false,2);const local=attemptWord(base,id,true,3);const merged=mergeExtendedDelta({vocabulary:remote},{vocabulary:base},{vocabulary:local});assert.equal(merged.vocabulary[id].attempts,3);assert.equal(merged.vocabulary[id].correct,2);assert.equal(merged.vocabulary[id].last,3);});
+test("every B2 scenario reaches a valid ending after retry",()=>{for(const s of scenarios.filter(s=>s.level==="B2")){let n=0;for(let i=0;i<s.nodes.length;i++){const node=s.nodes[n];assert.equal(respond(s,n,node.choices.findIndex(c=>!c.correct)).next,n);const r=respond(s,n,node.choices.findIndex(c=>c.correct));assert.equal(r.correct,true);n=r.next;}assert.equal(n,null);}});

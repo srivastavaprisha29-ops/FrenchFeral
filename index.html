@@ -114,7 +114,7 @@ function recoverPending(user,row){
  const saved=JSON.parse(localStorage.getItem(pendingKey(user))||"null");
  if(!saved)return;
  const acknowledged=saved.operation?.id&&row.progress?.syncOperations?.includes(saved.operation.id);
- if(saved.generation!==row.generation&&!acknowledged){clearPending(user);return;}
+ if(saved.generation!==row.generation&&!acknowledged){clearPending(user);accountMessage="Offline progress belongs to a previous progress generation.";return;}
  const base=cleanProgress(acknowledged?saved.operation.snapshot:saved.base);
  const snapshot=cleanProgress(saved.snapshot);
  setPracticeData(mergeProgress(row.progress,base,snapshot));
@@ -242,9 +242,11 @@ function queueProgress(){
       if(!pendingOperation&&JSON.stringify(snapshot)===JSON.stringify(base))return;
       const current=await progressRow();
       if(epoch!==accountEpoch)return;
-      if(!current || (remoteProgress.revision && current.generation!==remoteProgress.generation)){
+      const acknowledged=pendingOperation?.id&&current?.progress?.syncOperations?.includes(pendingOperation.id);
+      if(!current || (current.generation!==remoteProgress.generation&&!acknowledged)){
         pendingOperation=null;
         if(current){remoteProgress=current;setPracticeData(cleanProgress(current.progress));}
+        clearPending(user);
         throw Error("Progress was reset elsewhere. Your dashboard has been refreshed.");
       }
       if(!pendingOperation)pendingOperation={id:crypto.randomUUID(),snapshot};
@@ -269,6 +271,7 @@ function queueProgress(){
   }).finally(()=>{
     syncJob=null;
     if(epoch===accountEpoch)accountViewChanged();
+    else if(accountReady&&accountUser)queueProgress();
   });
 }
 

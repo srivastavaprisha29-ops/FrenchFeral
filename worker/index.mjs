@@ -39,6 +39,9 @@ async function progress(request,db,userId,url){
   try{body=JSON.parse(input);}catch{return json({error:"Invalid JSON."},400);}
   if(!Number.isSafeInteger(body?.revision) || body.revision<0 || typeof body.generation!=="string")return json({error:"Invalid progress version."},400);
   const current=await readProgress(db,userId);
+  const operation=body.operation;
+  if(operation!==undefined && (request.method!=="PUT" || body.reset===true || typeof operation!=="string" || !/^[0-9a-f-]{36}$/i.test(operation)))return json({error:"Invalid operation identifier."},400);
+  if(operation && current.progress?.syncOperations?.includes(operation))return json({...current,replayed:true});
   if(body.revision!==current.revision || body.generation!==current.generation)return json({error:"Progress changed on another device."},409);
   if(request.method==="DELETE"){
     if(!current.revision)return json(blankRow);
@@ -49,6 +52,7 @@ async function progress(request,db,userId,url){
   const generation = !current.revision || body.reset===true ? crypto.randomUUID() : current.generation;
   const imported = current.imported_guest || body.imported_guest===true;
   const data = sanitizeProgress(body.reset===true?null:body.progress);
+  if(body.reset!==true){data.syncOperations=[...(current.progress?.syncOperations||[]).filter(x=>typeof x==="string").slice(-127),...(operation?[operation]:[])];}
   const next = {revision:current.revision+1,generation,imported_guest:imported,progress:data};
   const values = [next.revision,generation,Number(imported),JSON.stringify(data)];
   const write = current.revision

@@ -305,3 +305,34 @@ test("same-account tabs contend for lock and recover after owner closes",async({
  await nav(second,"Vocabulary");
  await expect(second.locator('form[data-form="vocabulary"]')).toBeVisible();
 });
+
+for(const mode of ["unsupported","constructor","denied","success","cancel"])test("speech lifecycle: "+mode,async({page})=>{
+ await page.addInitScript(mode=>{
+ window.speechAborts=0;
+ const C=mode==="unsupported"?undefined:class{
+ constructor(){if(mode==="constructor")throw Error("Unavailable");}
+ start(){if(mode==="denied")setTimeout(()=>this.onerror?.({error:"not-allowed"}),10);
+ if(mode==="success")setTimeout(()=>{this.onresult?.({results:[[{transcript:window.expectedSpeech}]]});this.onend?.();},10);}
+ abort(){window.speechAborts++;}
+ };
+ Object.defineProperty(window,"SpeechRecognition",{configurable:true,value:C});
+ Object.defineProperty(window,"webkitSpeechRecognition",{configurable:true,value:C});
+ },mode);
+ await page.goto("http://127.0.0.1:8765/");
+ const nav=name=>page.getByRole("navigation").getByRole("button",{name,exact:true}).click();
+ await nav("Listening");
+ await page.locator("#listen-mode").selectOption("repeat");
+ const start=page.locator("#speech-start");
+ if(mode==="unsupported"){
+ await expect(start).toBeDisabled();
+ await expect(page.locator("#app")).toContainText("Automatic speech recognition is unavailable");
+ await page.locator("#listen-mode").selectOption("dictation");
+ await expect(page.locator("#dictation-answer")).toBeVisible();return;
+ }
+ await page.evaluate(async()=>{window.expectedSpeech=(await import("/curriculum/listening.mjs")).listeningPhrases[0].fr;});
+ await start.click();
+ if(mode==="constructor")await expect(page.locator("#listen-feedback")).toContainText("could not initialize");
+ if(mode==="denied")await expect(page.locator("#listen-feedback")).toContainText("Microphone permission denied");
+ if(mode==="success")await expect(page.locator("#listen-feedback")).toContainText("Word match: 100%");
+ if(mode==="cancel"){await nav("Vocabulary");expect(await page.evaluate(()=>window.speechAborts)).toBe(1);}
+});

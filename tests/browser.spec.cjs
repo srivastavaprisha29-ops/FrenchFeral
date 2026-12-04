@@ -171,3 +171,37 @@ test("authenticated lost acknowledgement survives reload without duplicate vocab
  await expect.poll(()=>page.evaluate(()=>localStorage.getItem("frenchferal.pending.v1.test-learner"))).toBeNull();
  expect(row.progress.extended.vocabulary[id].attempts).toBe(1);
 });
+
+test("uncommitted offline attempt merges with concurrent device progress after reload",async({page})=>{
+ const origin="https://frenchferal.test";
+ let row={revision:1,generation:"existing",progress:{total:0,passed:0},imported_guest:false},blocked=true,failed=false;
+ await page.route(origin+"/**",async route=>{
+ const req=route.request(),path=new URL(req.url()).pathname;
+ if(path==="/api/session")return route.fulfill({json:{user:{id:"offline-learner"}}});
+ if(path==="/api/progress"){
+ if(req.method()==="GET")return route.fulfill({json:row});
+ if(blocked){failed=true;return route.abort("failed");}
+ const body=req.postDataJSON();
+ if(body.revision!==row.revision||body.generation!==row.generation)return route.fulfill({status:409,json:{}});
+ row={...row,revision:row.revision+1,progress:{...body.progress,syncOperations:[...(row.progress?.syncOperations||[]),body.operation]}};
+ return route.fulfill({json:row});
+ }
+ return route.fulfill({response:await route.fetch({url:"http://127.0.0.1:8765"+path})});
+ });
+ await page.goto(origin+"/");
+ await page.getByRole("navigation").getByRole("button",{name:"Vocabulary",exact:true}).click();
+ const form=page.locator('form[data-form="vocabulary"]');
+ await expect(form).toBeVisible();
+ const id=await form.getAttribute("data-word");
+ const word=await page.evaluate(async id=>(await import("/curriculum/vocabulary.mjs")).deck.find(w=>w.id===id),id);
+ await page.locator("#vocab-answer").fill(word.fr);
+ await page.getByRole("button",{name:"Check word"}).click();
+ await expect.poll(()=>failed).toBe(true);
+ row={...row,revision:2,progress:{total:3,passed:2}};
+ blocked=false;
+ await page.reload();
+ await expect.poll(()=>row.progress.extended?.vocabulary?.[id]?.attempts).toBe(1);
+ expect(row.progress.total).toBe(3);
+ expect(row.progress.passed).toBe(2);
+ await expect.poll(()=>page.evaluate(()=>localStorage.getItem("frenchferal.pending.v1.offline-learner"))).toBeNull();
+});

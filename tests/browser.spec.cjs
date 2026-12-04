@@ -281,3 +281,27 @@ test("authenticated storage failure retains in-memory attempt for retry",async({
  await expect.poll(()=>row.progress.extended?.vocabulary?.[id]?.attempts).toBe(1);
  expect(row.revision).toBe(2);
 });
+
+test("same-account tabs contend for lock and recover after owner closes",async({context,page})=>{
+ const origin="https://frenchferal.test";
+ const row={revision:1,generation:"lock-test",progress:{total:0},imported_guest:false};
+ await context.route(origin+"/**",async route=>{
+ const path=new URL(route.request().url()).pathname;
+ if(path==="/api/session")return route.fulfill({json:{user:{id:"lock-learner"}}});
+ if(path==="/api/progress")return route.fulfill({json:row});
+ return route.fulfill({response:await route.fetch({url:"http://127.0.0.1:8765"+path})});
+ });
+ const nav=(p,name)=>p.getByRole("navigation").getByRole("button",{name,exact:true}).click();
+ await page.goto(origin+"/");await nav(page,"Vocabulary");
+ await expect(page.locator('form[data-form="vocabulary"]')).toBeVisible();
+ const second=await context.newPage();
+ await second.goto(origin+"/");await nav(second,"Account");
+ await expect(second.locator("#app")).toContainText("This account is open in another tab");
+ await nav(second,"Vocabulary");
+ await expect(second.locator('form[data-form="vocabulary"]')).toHaveCount(0);
+ await page.close();
+ await nav(second,"Account");
+ await second.getByRole("button",{name:"Retry connection"}).click();
+ await nav(second,"Vocabulary");
+ await expect(second.locator('form[data-form="vocabulary"]')).toBeVisible();
+});

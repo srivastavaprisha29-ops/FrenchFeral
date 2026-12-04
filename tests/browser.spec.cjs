@@ -205,3 +205,42 @@ test("uncommitted offline attempt merges with concurrent device progress after r
  expect(row.progress.passed).toBe(2);
  await expect.poll(()=>page.evaluate(()=>localStorage.getItem("frenchferal.pending.v1.offline-learner"))).toBeNull();
 });
+
+test("offline checkpoint remains isolated across authenticated account changes",async({page})=>{
+ const origin="https://frenchferal.test";
+ let user="learner-a",failed=false,blocked=true;
+ const rows={"learner-a":{revision:1,generation:"a",progress:{total:0},imported_guest:false},"learner-b":{revision:1,generation:"b",progress:{total:0},imported_guest:false}};
+ await page.route(origin+"/**",async route=>{
+ const req=route.request(),path=new URL(req.url()).pathname;
+ if(path==="/api/session")return route.fulfill({json:{user:{id:user}}});
+ if(path==="/api/progress"){
+ const row=rows[user];
+ if(req.method()==="GET")return route.fulfill({json:row});
+ if(blocked){failed=true;return route.abort("failed");}
+ const body=req.postDataJSON();
+ if(body.revision!==row.revision||body.generation!==row.generation)return route.fulfill({status:409,json:{}});
+ rows[user]={...row,revision:row.revision+1,progress:{...body.progress,syncOperations:[body.operation]}};
+ return route.fulfill({json:rows[user]});
+ }
+ return route.fulfill({response:await route.fetch({url:"http://127.0.0.1:8765"+path})});
+ });
+ const nav=()=>page.getByRole("navigation").getByRole("button",{name:"Vocabulary",exact:true}).click();
+ await page.goto(origin+"/");await nav();
+ const form=page.locator('form[data-form="vocabulary"]');
+ await expect(form).toBeVisible();
+ const id=await form.getAttribute("data-word");
+ const word=await page.evaluate(async id=>(await import("/curriculum/vocabulary.mjs")).deck.find(w=>w.id===id),id);
+ await page.locator("#vocab-answer").fill(word.fr);
+ await page.getByRole("button",{name:"Check word"}).click();
+ await expect.poll(()=>failed).toBe(true);
+ user="learner-b";blocked=false;
+ await page.reload();await nav();
+ await expect(form).toHaveAttribute("data-word",id);
+ expect(rows["learner-b"].revision).toBe(1);
+ expect(await page.evaluate(()=>localStorage.getItem("frenchferal.pending.v1.learner-a"))).not.toBeNull();
+ user="learner-a";
+ await page.reload();
+ await expect.poll(()=>rows["learner-a"].progress.extended?.vocabulary?.[id]?.attempts).toBe(1);
+ expect(rows["learner-b"].revision).toBe(1);
+ await expect.poll(()=>page.evaluate(()=>localStorage.getItem("frenchferal.pending.v1.learner-a"))).toBeNull();
+});

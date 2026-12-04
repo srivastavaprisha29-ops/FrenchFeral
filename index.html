@@ -99,6 +99,30 @@ let accountReady = !hostedAccounts;
 let accountMessage = "";
 let syncJob = null;
 let pendingOperation = null;
+const pendingKey=user=>"frenchferal.pending.v1."+encodeURIComponent(user.id);
+function clearPending(user){try{localStorage.removeItem(pendingKey(user));}catch{}}
+function checkpointPending(){
+ if(!accountUser||!remoteProgress||!accountReady)return;
+ try{
+ const base=cleanProgress(remoteProgress.progress),snapshot=cleanProgress(data);
+ if(!pendingOperation&&JSON.stringify(base)===JSON.stringify(snapshot)){clearPending(accountUser);return;}
+ localStorage.setItem(pendingKey(accountUser),JSON.stringify({revision:remoteProgress.revision,generation:remoteProgress.generation,base,snapshot,operation:pendingOperation}));
+ }catch{accountMessage="Offline progress could not be saved on this device.";}
+}
+function recoverPending(user,row){
+ try{
+ const saved=JSON.parse(localStorage.getItem(pendingKey(user))||"null");
+ if(!saved)return;
+ const acknowledged=saved.operation?.id&&row.progress?.syncOperations?.includes(saved.operation.id);
+ if(saved.generation!==row.generation&&!acknowledged){clearPending(user);return;}
+ const base=cleanProgress(acknowledged?saved.operation.snapshot:saved.base);
+ const snapshot=cleanProgress(saved.snapshot);
+ setPracticeData(mergeProgress(row.progress,base,snapshot));
+ // An unacknowledged operation must keep its original delta base until retry.
+ if(!acknowledged&&saved.operation){pendingOperation={id:saved.operation.id,snapshot:mergeProgress(row.progress,base,cleanProgress(saved.operation.snapshot))};}
+ checkpointPending();
+ }catch{accountMessage="Saved offline progress could not be recovered.";}
+}
 let accountEpoch = 0;
 let accountBusy = false;
 
@@ -192,6 +216,8 @@ async function useAccount(user){
     setPracticeData(cleanProgress(row.progress));
     accountReady = true;
     accountMessage = "";
+    recoverPending(user,row);
+    queueProgress();
   }catch{
     if(epoch!==accountEpoch)return;
     accountMessage = "Couldn’t load your progress. Use Retry connection.";
@@ -222,6 +248,7 @@ function queueProgress(){
         throw Error("Progress was reset elsewhere. Your dashboard has been refreshed.");
       }
       if(!pendingOperation)pendingOperation={id:crypto.randomUUID(),snapshot};
+      checkpointPending();
       const operation=pendingOperation.id;
       const next=mergeProgress(current.progress,base,snapshot);
       const written=current.progress?.syncOperations?.includes(operation)?current:await updateProgress(user,current,{progress:next,operation});
@@ -232,6 +259,7 @@ function queueProgress(){
       pendingOperation=null;
       remoteProgress=written;
       base=confirmed;
+      checkpointPending();
     }
     throw Error("Progress is waiting to sync. Select Retry sync.");
   })().then(()=>{
@@ -296,6 +324,8 @@ async function accountAction(action){
       saveGuestProgress();
     }
     remoteProgress=written;
+    pendingOperation=null;
+    clearPending(user);
     setPracticeData(cleanProgress(written.progress));
     accountMessage=action==="import"?"Guest progress imported.":action==="delete"?"Synced data deleted.":"Progress reset.";
   }catch(error){accountMessage=error.message || "Account request failed. Please try again.";}
@@ -350,7 +380,7 @@ let guestProgress = cleanProgress(data);
 data = guestProgress;
 function setPracticeData(next){data=next;grammarMastery=cleanExtended(next.extended).grammar;}
 function persist(){
-  if(accountUser){queueProgress();return;}
+  if(accountUser){checkpointPending();queueProgress();return;}
   guestProgress=data;
   saveGuestProgress();
 }
@@ -651,7 +681,7 @@ function checkGrammar(form){
 
 let advancedIndex=0;
 let draftSyncTimer=null;
-function saveExtended(group,id,value){if(!accountReady||accountBusy)return;data.extended=mergeExtended(data.extended,{[group]:{[id]:{...value,last:Date.now()}}});if(group==="drafts"&&accountUser){clearTimeout(draftSyncTimer);const epoch=accountEpoch;draftSyncTimer=setTimeout(()=>{if(epoch===accountEpoch)persist();},600);}else persist();}
+function saveExtended(group,id,value){if(!accountReady||accountBusy)return;data.extended=mergeExtended(data.extended,{[group]:{[id]:{...value,last:Date.now()}}});if(group==="drafts"&&accountUser){checkpointPending();clearTimeout(draftSyncTimer);const epoch=accountEpoch;draftSyncTimer=setTimeout(()=>{if(epoch===accountEpoch)persist();},600);}else persist();}
 function advanced(){
  const u=advancedUnits[advancedIndex];
  return intro("Advanced French","B2-oriented academic and professional practice; not a certified B2 course.")+`<section class="card"><label for="advanced-unit">Unit</label><select id="advanced-unit">${advancedUnits.map((v,i)=>`<option value="${i}" ${i===advancedIndex?"selected":""}>${escaped(v.title)}</option>`).join("")}</select><h3 lang="fr">${escaped(u.title)}</h3><p lang="fr">${escaped(u.text)}</p>${listenButton(u.text)}<form data-form="advanced-reading"><fieldset><legend lang="fr">${escaped(u.question)}</legend>${u.choices.map((c,i)=>`<label><input type="radio" name="choice" value="${i}" required> ${escaped(c)}</label>`).join("")}</fieldset><button class="button">Check comprehension</button></form><p id="advanced-feedback" role="status"></p></section><section class="section card"><h3>Writing workshop</h3><label for="advanced-draft" lang="fr">${escaped(u.writing)}</label><textarea id="advanced-draft" lang="fr" rows="9" maxlength="5000">${escaped(data.extended?.drafts?.[u.id]?.text||"")}</textarea><p id="advanced-count" aria-live="polite">${wordCount(data.extended?.drafts?.[u.id]?.text||"")} words</p><h4>Self-review checklist</h4>${u.criteria.map(c=>`<label><input type="checkbox"> ${escaped(c)}</label>`).join("")}<p class="note">Self-assessment only. Drafts are saved to your current learner profile; signed-in drafts are queued for sync.</p></section>`;

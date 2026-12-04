@@ -1,4 +1,5 @@
-const apiHeaders = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
+const securityHeaders={"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","Permissions-Policy":"camera=(), geolocation=(), microphone=(self)","Content-Security-Policy":"frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"};
+const apiHeaders = {...securityHeaders,"Cache-Control":"private, no-store"};
 const blankRow = {revision:0,generation:"",imported_guest:false,progress:null};
 const readSql = "SELECT revision,generation,imported_guest,progress FROM learner_progress WHERE user_id = ?";
 const json = (body,status=200) => Response.json(body,{status,headers:apiHeaders});
@@ -32,15 +33,17 @@ async function progress(request,db,userId,url){
   if(request.headers.get("Origin")!==url.origin || request.headers.get("X-Learner")!==userId){
     return json({error:"This request does not match the signed-in learner."},403);
   }
-  if(!request.headers.get("Content-Type")?.startsWith("application/json"))return json({error:"Expected JSON."},415);
-  const input=await request.text();
-  if(input.length>262144)return json({error:"Progress payload is too large."},413);
+  if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")return json({error:"Expected JSON."},415);
+  const reader=request.body?.getReader();
+  const decoder=new TextDecoder();
+  let input="",size=0;
+  if(reader){try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>262144){await reader.cancel();return json({error:"Progress payload is too large."},413);}input+=decoder.decode(value,{stream:true});}input+=decoder.decode();}finally{reader.releaseLock();}}
   let body;
   try{body=JSON.parse(input);}catch{return json({error:"Invalid JSON."},400);}
   if(!Number.isSafeInteger(body?.revision) || body.revision<0 || typeof body.generation!=="string")return json({error:"Invalid progress version."},400);
   const current=await readProgress(db,userId);
   const operation=body.operation;
-  if(operation!==undefined && (request.method!=="PUT" || body.reset===true || typeof operation!=="string" || !/^[0-9a-f-]{36}$/i.test(operation)))return json({error:"Invalid operation identifier."},400);
+  if(operation!==undefined && (request.method!=="PUT" || body.reset===true || typeof operation!=="string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operation)))return json({error:"Invalid operation identifier."},400);
   if(operation && current.progress?.syncOperations?.includes(operation))return json({...current,replayed:true});
   if(body.revision!==current.revision || body.generation!==current.generation)return json({error:"Progress changed on another device."},409);
   if(request.method==="DELETE"){
@@ -73,10 +76,10 @@ export default {
     }
     const pathname=url.pathname==="/"?"/index.html":url.pathname;
     const entry=Object.hasOwn(assets,pathname)?assets[pathname]:null;
-    if(!entry || !["GET","HEAD"].includes(request.method))return new Response("Not found",{status:404});
+    if(!entry || !["GET","HEAD"].includes(request.method))return new Response("Not found",{status:404,headers:securityHeaders});
     const type=pathname.endsWith(".webp")?"image/webp":/\.m?js$/.test(pathname)?"text/javascript; charset=utf-8":"text/html; charset=utf-8";
     return new Response(request.method==="HEAD"?null:Uint8Array.from(atob(entry),character=>character.charCodeAt(0)),{
-      headers:{"Content-Type":type,"X-Content-Type-Options":"nosniff","Cache-Control":"public, max-age=300"}
+      headers:{...securityHeaders,"Content-Type":type,"Cache-Control":"public, max-age=300"}
     });
   }
 };

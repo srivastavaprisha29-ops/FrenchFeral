@@ -67,3 +67,16 @@ test("operation receipt survives intervening writes and is isolated by account",
  assert.equal(reset.progress.total,0);assert.equal((await call("a",request)).status,409);
  }finally{db.close();}
 });
+
+test("API security headers and malformed request boundaries",async()=>{
+ const env={DB:{prepare(){throw Error("Rejected requests must not access database");}}};
+ const call=(body,headers={})=>worker.fetch(new Request("https://example.test/api/progress",{method:"PUT",headers:{"oai-authenticated-user-email":"a@example.test","oai-authenticated-user-id":"a",Origin:"https://example.test","X-Learner":"a","Content-Type":"application/json",...headers},body}),env);
+ const valid=JSON.stringify({revision:0,generation:"",progress:{}});
+ for(const [body,headers,status] of [[valid,{Origin:"https://other.test"},403],[valid,{"Content-Type":"application/json-malicious"},415],["{",{},400],[JSON.stringify({revision:-1,generation:""}),{},400],[JSON.stringify({revision:0,generation:"",draft:"é".repeat(140000)}),{},413]]){
+ const response=await call(body,headers);assert.equal(response.status,status);
+ assert.equal(response.headers.get("X-Frame-Options"),"DENY");
+ assert.equal(response.headers.get("Referrer-Policy"),"no-referrer");
+ assert.equal(response.headers.get("Cache-Control"),"private, no-store");
+ assert.match(response.headers.get("Content-Security-Policy"),/frame-ancestors 'none'/);
+ }
+});

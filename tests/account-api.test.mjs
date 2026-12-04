@@ -50,3 +50,20 @@ test("two clients resolve revision conflict without losing vocabulary attempts",
  assert.equal((await call("PUT",retry)).status,409);
  }finally{db.close();}
 });
+
+test("operation receipt survives intervening writes and is isolated by account",async()=>{
+ const db=new DatabaseSync(":memory:");db.exec(schema);
+ const env={DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
+ const call=(user,body)=>worker.fetch(new Request("https://example.test/api/progress",{method:body?"PUT":"GET",headers:{"oai-authenticated-user-email":user+"@example.test","oai-authenticated-user-id":user,Origin:"https://example.test","X-Learner":user,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}),env);
+ try{
+ const operation=crypto.randomUUID();
+ const request={revision:0,generation:"",operation,progress:{total:1,passed:1}};
+ const first=await (await call("a",request)).json();
+ const second=await (await call("a",{revision:first.revision,generation:first.generation,operation:crypto.randomUUID(),progress:{total:2,passed:2}})).json();
+ const replay=await (await call("a",request)).json();
+ assert.equal(replay.replayed,true);assert.equal(replay.revision,second.revision);assert.equal(replay.progress.total,2);
+ const other=await (await call("b",request)).json();assert.equal(other.replayed,undefined);assert.equal(other.progress.total,1);
+ const reset=await (await call("a",{revision:second.revision,generation:second.generation,reset:true})).json();
+ assert.equal(reset.progress.total,0);assert.equal((await call("a",request)).status,409);
+ }finally{db.close();}
+});

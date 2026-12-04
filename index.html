@@ -98,6 +98,7 @@ const hostedAccounts = location.protocol==="https:";
 let accountReady = !hostedAccounts;
 let accountMessage = "";
 let syncJob = null;
+let pendingOperation = null;
 let accountEpoch = 0;
 let accountBusy = false;
 
@@ -178,6 +179,7 @@ function accountViewChanged(){
 async function useAccount(user){
   if(user?.id===accountUser?.id && accountReady)return;
   const epoch = ++accountEpoch;
+  pendingOperation=null;
   accountUser = user;
   accountReady = false;
   remoteProgress = null;
@@ -210,21 +212,26 @@ function queueProgress(){
     let base=cleanProgress(remoteProgress.progress);
     for(let attempt=0;attempt<6;attempt++){
       if(epoch!==accountEpoch)return;
-      const snapshot=cleanProgress(data);
-      if(JSON.stringify(snapshot)===JSON.stringify(base))return;
+      const snapshot=pendingOperation?.snapshot??cleanProgress(data);
+      if(!pendingOperation&&JSON.stringify(snapshot)===JSON.stringify(base))return;
       const current=await progressRow();
       if(epoch!==accountEpoch)return;
       if(!current || (remoteProgress.revision && current.generation!==remoteProgress.generation)){
+        pendingOperation=null;
         if(current){remoteProgress=current;setPracticeData(cleanProgress(current.progress));}
         throw Error("Progress was reset elsewhere. Your dashboard has been refreshed.");
       }
+      if(!pendingOperation)pendingOperation={id:crypto.randomUUID(),snapshot};
+      const operation=pendingOperation.id;
       const next=mergeProgress(current.progress,base,snapshot);
-      const written=await updateProgress(user,current,{progress:next});
+      const written=current.progress?.syncOperations?.includes(operation)?current:await updateProgress(user,current,{progress:next,operation});
       if(epoch!==accountEpoch)return;
       if(!written)continue;
-      setPracticeData(mergeProgress(next,snapshot,cleanProgress(data)));
+      const confirmed=cleanProgress(written.progress);
+      setPracticeData(mergeProgress(confirmed,snapshot,cleanProgress(data)));
+      pendingOperation=null;
       remoteProgress=written;
-      base=next;
+      base=confirmed;
     }
     throw Error("Progress is waiting to sync. Select Retry sync.");
   })().then(()=>{

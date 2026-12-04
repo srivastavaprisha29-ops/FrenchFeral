@@ -123,6 +123,16 @@ function recoverPending(user,row){
  checkpointPending();
  }catch{accountMessage="Saved offline progress could not be recovered.";}
 }
+let releaseAccountLock=null;
+async function acquireAccountLock(user){
+ if(!navigator.locks)return false;
+ return new Promise(resolve=>{
+ navigator.locks.request("frenchferal-sync:"+user.id,{ifAvailable:true},lock=>{
+ if(!lock){resolve(false);return;}
+ return new Promise(release=>{releaseAccountLock=release;resolve(true);});
+ }).catch(()=>resolve(false));
+ });
+}
 let accountEpoch = 0;
 let accountBusy = false;
 
@@ -203,6 +213,7 @@ function accountViewChanged(){
 async function useAccount(user){
   if(user?.id===accountUser?.id && accountReady)return;
   const epoch = ++accountEpoch;
+  if(releaseAccountLock){releaseAccountLock();releaseAccountLock=null;}
   pendingOperation=null;
   accountUser = user;
   accountReady = false;
@@ -210,6 +221,11 @@ async function useAccount(user){
   setPracticeData(user ? blank() : guestProgress);
   if(!user){accountReady=true;accountViewChanged();return;}
   try{
+    if(!await acquireAccountLock(user)){
+      accountMessage=navigator.locks?"This account is open in another tab. Close that tab and select Retry connection.":"This browser does not support safe multi-tab synchronization. Guest practice remains available.";
+      accountViewChanged();return;
+    }
+    if(epoch!==accountEpoch)return;
     const row = await progressRow();
     if(epoch!==accountEpoch)return;
     remoteProgress = row;

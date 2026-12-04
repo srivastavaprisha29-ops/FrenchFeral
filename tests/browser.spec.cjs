@@ -137,3 +137,37 @@ for(const fail of [false,true])test("legacy mastery migration preserves data on 
  if(fail)expect(state.legacy).not.toBeNull();
  else{expect(state.legacy).toBeNull();expect(state.current.extended.grammar["present.être.0"].attempts).toBe(2);}
 });
+
+test("authenticated lost acknowledgement survives reload without duplicate vocabulary attempt",async({page})=>{
+ const origin="https://frenchferal.test";
+ let row={revision:0,generation:"",progress:null,imported_guest:false},lost=false;
+ await page.route(origin+"/**",async route=>{
+ const req=route.request(),path=new URL(req.url()).pathname;
+ if(path==="/api/session")return route.fulfill({json:{user:{id:"test-learner"}}});
+ if(path==="/api/progress"){
+ if(req.method()==="GET")return route.fulfill({json:row});
+ const body=req.postDataJSON();
+ if(row.progress?.syncOperations?.includes(body.operation))return route.fulfill({json:{...row,replayed:true}});
+ if(body.revision!==row.revision||body.generation!==row.generation)return route.fulfill({status:409,json:{}});
+ row={revision:row.revision+1,generation:row.generation||"test-generation",imported_guest:false,progress:{...body.progress,syncOperations:[...(row.progress?.syncOperations||[]),body.operation]}};
+ if(!lost){lost=true;return route.abort("failed");}
+ return route.fulfill({json:row});
+ }
+ const response=await route.fetch({url:"http://127.0.0.1:8765"+path});
+ return route.fulfill({response});
+ });
+ await page.goto(origin+"/");
+ await page.getByRole("navigation").getByRole("button",{name:"Vocabulary",exact:true}).click();
+ const form=page.locator('form[data-form="vocabulary"]');
+ await expect(form).toBeVisible();
+ const id=await form.getAttribute("data-word");
+ const word=await page.evaluate(async id=>(await import("/curriculum/vocabulary.mjs")).deck.find(w=>w.id===id),id);
+ await page.locator("#vocab-answer").fill(word.fr);
+ await page.getByRole("button",{name:"Check word"}).click();
+ await expect.poll(()=>lost).toBe(true);
+ await page.reload();
+ await page.getByRole("navigation").getByRole("button",{name:"Vocabulary",exact:true}).click();
+ await expect(form).not.toHaveAttribute("data-word",id);
+ await expect.poll(()=>page.evaluate(()=>localStorage.getItem("frenchferal.pending.v1.test-learner"))).toBeNull();
+ expect(row.progress.extended.vocabulary[id].attempts).toBe(1);
+});

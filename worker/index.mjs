@@ -129,7 +129,7 @@ export default {
     if(url.pathname.startsWith("/api/auth/")){try{return await oauthRoute(request,env,url);}catch{return json({error:"Sign-in temporarily unavailable."},503);}}
     let identity=null;
     if(url.pathname==="/api/session"||url.pathname==="/api/progress"){
-      try{identity=env.TRUST_CHATGPT_IDENTITY==="true" ? (request.headers.get("oai-authenticated-user-email") && request.headers.get("oai-authenticated-user-id")) : await independentIdentity(request,env,url);}catch{return json({error:"Session temporarily unavailable."},503);}
+      try{identity=url.origin!==authOrigin && env.TRUST_CHATGPT_IDENTITY==="true" ? (request.headers.get("oai-authenticated-user-email") && request.headers.get("oai-authenticated-user-id")) : await independentIdentity(request,env,url);}catch{return json({error:"Session temporarily unavailable."},503);}
     }
     if(url.pathname==="/api/session")return request.method==="GET"?json({user:identity?{id:identity}:null,...(url.origin===authOrigin?{authAvailable:authEnabled(env,url)}:{})}):json({error:"Method not allowed."},405);
     if(url.pathname==="/api/progress"){

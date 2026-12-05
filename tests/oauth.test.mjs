@@ -25,11 +25,19 @@ test("OAuth state is browser-bound, single-use; sessions expire and logout revok
  assert.equal((await call(callback,{Cookie:cookie})).status,400);
  const session=success.headers.get("Set-Cookie").match(/__Host-ff_session=([a-f0-9]{64})/)[1];
  const headers={Cookie:"__Host-ff_session="+session};
- assert.deepEqual(await (await call("/api/session",headers)).json(),{user:{id:"github:123"}});
+ assert.deepEqual(await (await call("/api/session",headers)).json(),{user:{id:"github:123"},authAvailable:true});
  assert.equal((await call("/api/auth/logout",headers,"POST")).status,403);
  assert.equal((await call("/api/auth/logout",{...headers,Origin:origin},"POST")).status,200);
- assert.deepEqual(await (await call("/api/session",headers)).json(),{user:null});
+ assert.deepEqual(await (await call("/api/session",headers)).json(),{user:null,authAvailable:true});
  db.prepare("INSERT INTO auth_sessions VALUES(?,?,?)").run(Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(session))).toString("hex"),"github:123",Date.now()-1);
- assert.deepEqual(await (await call("/api/session",headers)).json(),{user:null});
+ assert.deepEqual(await (await call("/api/session",headers)).json(),{user:null,authAvailable:true});
  }finally{globalThis.fetch=original;db.close();}
+});
+
+test("unconfigured independent deployment remains guest accessible",async()=>{
+ const env={};
+ const session=await worker.fetch(new Request(origin+"/api/session"),env);
+ assert.deepEqual(await session.json(),{user:null,authAvailable:false});
+ assert.equal((await worker.fetch(new Request(origin+"/api/auth/login"),env)).status,503);
+ assert.equal((await worker.fetch(new Request(origin+"/api/progress"),env)).status,401);
 });

@@ -1,4 +1,13 @@
 const securityHeaders={"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","Permissions-Policy":"camera=(), geolocation=(), microphone=(self)","Content-Security-Policy":"frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"};
+let scriptHashPromise;
+async function pageSecurityHeaders(){
+ const html=new TextDecoder().decode(Uint8Array.from(atob(assets["/index.html"]),c=>c.charCodeAt(0)));
+ const script=html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+ if(script===undefined)throw Error("Missing frontend module");
+ scriptHashPromise??=crypto.subtle.digest("SHA-256",new TextEncoder().encode(script.replace(/\r\n?/g,"\n"))).then(bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))));
+ const hash=await scriptHashPromise;
+ return {...securityHeaders,"Content-Security-Policy":securityHeaders["Content-Security-Policy"]+"; default-src 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; media-src 'self'"};
+}
 const apiHeaders = {...securityHeaders,"Cache-Control":"private, no-store"};
 const blankRow = {revision:0,generation:"",imported_guest:false,progress:null};
 const readSql = "SELECT revision,generation,imported_guest,progress FROM learner_progress WHERE user_id = ?";
@@ -79,7 +88,7 @@ export default {
     if(!entry || !["GET","HEAD"].includes(request.method))return new Response("Not found",{status:404,headers:securityHeaders});
     const type=pathname.endsWith(".webp")?"image/webp":/\.m?js$/.test(pathname)?"text/javascript; charset=utf-8":"text/html; charset=utf-8";
     return new Response(request.method==="HEAD"?null:Uint8Array.from(atob(entry),character=>character.charCodeAt(0)),{
-      headers:{...securityHeaders,"Content-Type":type,"Cache-Control":"public, max-age=300"}
+      headers:{...(pathname==="/index.html"?await pageSecurityHeaders():securityHeaders),"Content-Type":type,"Cache-Control":"public, max-age=300"}
     });
   }
 };

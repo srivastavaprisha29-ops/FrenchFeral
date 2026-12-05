@@ -12,10 +12,18 @@ Detailed benchmark baseline: https://github.com/srivastavaprisha29-ops/FrenchFer
 - Package integrity and dependency checks.
 - Tightened gates: load under 2 seconds, navigation under 1 second, transfer under 1 MiB, zero detected configured axe violations.
 
+## Subsequent verification evidence
+- Chromium, Firefox and WebKit regression matrix; simulated speech recognition lifecycle and account recovery.
+- API request boundary tests and packaged-worker CSP enforcement: https://github.com/srivastavaprisha29-ops/FrenchFeral/actions/runs/47523247382.
+- Deletion version marker rejects stale initial and later writes, clears learning content and permits restart: https://github.com/srivastavaprisha29-ops/FrenchFeral/actions/runs/47532030107.
+- Privacy disclosure explicitly distinguishes retained account-linked version metadata and separate guest storage: https://github.com/srivastavaprisha29-ops/FrenchFeral/actions/runs/47532855328.
+- Browser deletion lifecycle candidate d5771f903b0666ca9ef4f522f2a26f346a077363: one workflow passed, second pending at review. Require both and rerun exact final candidate.
+- Simulated account tests do not establish real hosting identity or production database safety.
+
 ## Remaining release risks
 - Real hosting authentication trust boundary and database migration not validated.
-- Account writes may be ambiguous if a server commits but the response is lost; offline pending writes are not durable across reload.
-- Legacy learner progression thresholds changed; existing users may need additional checkpoints.
+- Operation receipts and local pending checkpoints mitigate lost acknowledgments and reload recovery; storage failure, bounded receipt retention and real hosting behavior remain limitations.
+- Legacy progression compatibility is implemented; production learner migration still requires validation.
 - Speech provider and physical device behavior, native speaker review, complete CEFR coverage and full accessibility conformance are not certified.
 - No production latency measurement.
 

@@ -93,6 +93,7 @@ import { recordAttempt, revisionQueue, masteryScore, loadMastery, saveMastery } 
 import { verbs, tenses, conjugationExercises, gradeGrammar } from "./curriculum/grammar.mjs";
 import { exerciseBank, evaluateAnswer } from "./curriculum/engine.mjs";
 let accountUser = null;
+let independentAuthAvailable=false;
 let remoteProgress = null;
 const independentHosting=location.hostname==="frenchferal.srivastavaprisha29.workers.dev";
 const hostedAccounts = location.protocol==="https:" && !location.hostname.endsWith(".github.io") && (!location.hostname.endsWith(".workers.dev") || independentHosting) && !document.querySelector('meta[name="frenchferal-static"]');
@@ -298,7 +299,7 @@ function accountPanel(){
   if(!hostedAccounts)return intro("Account","Guest practice is available here. Progress stays in this browser. Account synchronization is not available on this static edition.");
   if(!accountReady)return intro("Account","Checking your connection…")+status+button("retry","Retry connection");
   if(!accountUser)return intro("Account","Keep practicing as a guest, or sign in to sync your dashboard across devices.")+status+
-    (independentHosting?'<a class="button" href="/api/auth/login">Continue with GitHub</a>':'<a class="button" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Daccount" target="_top">Continue with ChatGPT</a>');
+    (independentHosting?(independentAuthAvailable?'<a class="button" href="/api/auth/login">Continue with GitHub</a>':'<p>Account sign-in is not configured yet. You can continue practicing as a guest.</p>'):'<a class="button" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Daccount" target="_top">Continue with ChatGPT</a>');
   return intro("Account",independentHosting?"You’re signed in with GitHub.":"You’re signed in with ChatGPT.")+status+
     '<div class="card"><h3>Progress & privacy</h3><p>FrenchFeral syncs progress totals, streak, mastery, exercise scores and writing drafts. Deleting synced progress clears this content but retains an account-linked version marker to prevent outdated devices restoring it. Guest progress is stored separately in this browser.</p><div class="actions">'+
     ((guestProgress.total || Object.values(cleanExtended(guestProgress.extended)).some(group=>Object.keys(group).length)) && !remoteProgress?.imported_guest ? button("import","Import practice from this browser"):"")+
@@ -356,6 +357,7 @@ async function initializeAccount(){
   if(!hostedAccounts)return;
   try{
     const session=await accountRequest("/api/session");
+    independentAuthAvailable=session.authAvailable===true;
     await useAccount(session.user);
   }catch(error){
     accountMessage=error.message;

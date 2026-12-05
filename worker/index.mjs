@@ -78,7 +78,7 @@ async function progress(request,db,userId,url){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
-    const identity=request.headers.get("oai-authenticated-user-email") && request.headers.get("oai-authenticated-user-id");
+    const identity=env.TRUST_CHATGPT_IDENTITY==="true" && request.headers.get("oai-authenticated-user-email") && request.headers.get("oai-authenticated-user-id");
     if(url.pathname==="/api/session")return request.method==="GET"?json({user:identity?{id:identity}:null}):json({error:"Method not allowed."},405);
     if(url.pathname==="/api/progress"){
       try{return await progress(request,env.DB,identity,url);}

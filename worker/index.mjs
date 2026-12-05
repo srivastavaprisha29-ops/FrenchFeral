@@ -57,9 +57,10 @@ async function progress(request,db,userId,url){
   if(body.revision!==current.revision || body.generation!==current.generation)return json({error:"Progress changed on another device."},409);
   if(request.method==="DELETE"){
     if(!current.revision)return json(blankRow);
-    const deletion=await db.prepare("DELETE FROM learner_progress WHERE user_id=? AND revision=? AND generation=?")
-      .bind(userId,current.revision,current.generation).run();
-    return deletion.meta.changes===1?json(blankRow):json({error:"Progress changed on another device."},409);
+    const deleted={revision:current.revision+1,generation:crypto.randomUUID(),imported_guest:false,progress:null};
+    const deletion=await db.prepare("UPDATE learner_progress SET revision=?,generation=?,imported_guest=0,progress=? WHERE user_id=? AND revision=? AND generation=?")
+      .bind(deleted.revision,deleted.generation,"null",userId,current.revision,current.generation).run();
+    return deletion.meta.changes===1?json(deleted):json({error:"Progress changed on another device."},409);
   }
   const generation = !current.revision || body.reset===true ? crypto.randomUUID() : current.generation;
   const imported = current.imported_guest || body.imported_guest===true;

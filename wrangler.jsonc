@@ -1,0 +1,14 @@
+{
+  "name": "frenchferal",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "frenchferaldb",
+      "database_id": "535819f7-c09b-4480-90e6-e784e85b83c4",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

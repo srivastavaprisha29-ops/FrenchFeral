@@ -58,61 +58,313 @@ main:not(.home) .intro h1{font-size:clamp(3.4rem,7vw,6rem)}
 
 .account-input, form[data-form="account"] input{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--white);color:var(--green);border-radius:4px}
 .dashboard-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+
+.skip-link{position:absolute;left:12px;top:8px;transform:translateY(-180%);z-index:100;background:var(--green);color:var(--white);padding:12px;border-radius:8px}
+.skip-link:focus{transform:none}
+:where(a,button,input,select,textarea,summary):focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+nav button,.button,.listen{min-height:44px}
+select{font:inherit;max-width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--white);color:var(--ink)}
+fieldset{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px}
+.card,main,nav{min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){.top{display:flex;flex-direction:column;align-items:stretch;gap:12px}.shell{width:calc(100% - 32px)}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}nav button{padding:8px 4px;font-size:.9rem}.header-cta{align-self:flex-start}.progress-grid{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}.actions>*{max-width:100%}h1{font-size:clamp(2.5rem,12vw,4rem)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+form[data-form="placement"] fieldset{margin:0 0 16px}
+form[data-form="placement"] fieldset label{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 8px;cursor:pointer}
+form[data-form="placement"] input[type="radio"]{flex:0 0 auto;width:20px;height:20px;accent-color:var(--green)}
+form[data-form="vocabulary"] input,form[data-form="dictation"] input{display:block;width:100%;max-width:100%;min-height:44px;margin:8px 0 12px;font:inherit}
+@media(max-width:400px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-actions>.button{width:100%}}
+@media(forced-colors:active){:where(a,button,input,select,textarea):focus-visible{outline:3px solid Highlight}.meter{border:1px solid CanvasText}}
 </style></head><body>
-<header><div class="shell top"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span>FrenchFeral</div><nav aria-label="Main navigation"><button data-page="today">Today</button><button data-page="lessons">Lessons</button><button data-page="grammar">Grammar</button><button data-page="review">Review</button><button data-page="progress">Dashboard</button><button data-page="account">Account</button></nav><button class="button header-cta" data-action="daily">Start practice <span aria-hidden="true">→</span></button></div></header>
+<a class="skip-link" href="#app">Skip to learning content</a><header><div class="shell top"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span>FrenchFeral</div><nav aria-label="Main navigation"><button data-page="today">Today</button><button data-page="lessons">Lessons</button><button data-page="grammar">Grammar</button><button data-page="vocabulary">Vocabulary</button><button data-page="placement">Placement</button><button data-page="listening">Listening</button><button data-page="immersion">Paris</button><button data-page="advanced">Advanced</button><button data-page="review">Review</button><button data-page="progress">Dashboard</button><button data-page="account">Account</button></nav><button class="button header-cta" data-action="daily">Start practice <span aria-hidden="true">→</span></button></div></header>
 <main id="app" class="shell" tabindex="-1"></main><div id="notice" class="sr" role="status"></div>
-<script src="account.js"></script>
-<script>
-const lessons = [
-[1,"Finding your classroom","Au premier cours","Find the right room and check when your lecture starts.",
-[["la salle","the classroom"],["au deuxième étage","on the second floor"],["le cours","the class"]],
-[["Vous","Bonjour, où se trouve la salle 204 ?","Hello, where is room 204?"],["Étudiante","Au deuxième étage, à gauche.","On the second floor, on the left."],["Vous","Merci ! Le cours commence à neuf heures ?","Thanks! Does class start at nine?"],["Étudiante","Oui, on a encore dix minutes.","Yes, we still have ten minutes."]],
-"Say “Where is room 204?”",["Où se trouve la salle 204 ?","Où est la salle 204 ?"],"Ask where your classroom is, then check if class starts at nine.","Bonjour, où se trouve la salle 204 ? Le cours commence à neuf heures ?","A greeting, a room question, and the time neuf heures."],
-[1,"Ordering at a café","Au café","Order a drink and say whether you’re staying.",
-[["je voudrais","I would like"],["sur place","for here"],["à emporter","to go"]],
-[["Serveuse","Bonjour, qu’est-ce que je vous sers ?","Hello, what can I get you?"],["Vous","Je voudrais un café crème, s’il vous plaît.","I’d like a coffee with milk, please."],["Serveuse","Sur place ou à emporter ?","For here or to go?"],["Vous","À emporter, merci.","To go, thanks."]],
-"Say “To go, thanks.”",["À emporter, merci.","À emporter, merci beaucoup."],"Order a tea politely and say you’re staying.","Je voudrais un thé, s’il vous plaît. Sur place, merci.","A drink, a polite request, and sur place."],
-[1,"Borrowing a book","À la bibliothèque","Ask to borrow a book and check the return date.",
-[["emprunter","to borrow"],["la carte étudiante","the student ID"],["rendre","to return"]],
-[["Vous","Je peux emprunter ce livre ?","Can I borrow this book?"],["Bibliothécaire","Oui, vous avez votre carte étudiante ?","Yes, do you have your student ID?"],["Vous","Oui, la voici. Je dois le rendre quand ?","Yes, here it is. When do I have to return it?"],["Bibliothécaire","Dans deux semaines.","In two weeks."]],
-"Say “Can I borrow this book?”",["Je peux emprunter ce livre ?","Est-ce que je peux emprunter ce livre ?","Puis-je emprunter ce livre ?"],"Ask to borrow a book and find out when you must return it.","Je peux emprunter ce livre ? Quand est-ce que je dois le rendre ?","Use emprunter for borrowing and rendre for returning."],
-[1,"Taking the métro","Dans le métro","Ask about a connection and confirm which way to go.",
-[["la correspondance","the transfer"],["la direction","the direction"],["le quai","the platform"]],
-[["Vous","Excusez-moi, où est la correspondance pour la ligne 6 ?","Excuse me, where’s the transfer to line 6?"],["Passant","Suivez les panneaux bleus, puis descendez l’escalier.","Follow the blue signs, then go down the stairs."],["Vous","Merci ! C’est bien par là ?","Thanks! Is it this way?"],["Passant","Oui, tout droit.","Yes, straight ahead."]],
-"Translate “straight ahead”.",["Tout droit."],"Politely ask where to transfer to line 6, then thank the person.","Excusez-moi, où est la correspondance pour la ligne 6 ? Merci beaucoup !","Include excusez-moi, correspondance, and ligne 6."],
-[2,"Sorting out enrollment","Au secrétariat","Explain what’s missing and ask how to send a document.",
-[["le justificatif de domicile","proof of address"],["le dossier","the application file"],["la pièce jointe","the attachment"]],
-[["Vous","Bonjour, il manque un justificatif dans mon dossier.","Hello, a supporting document is missing from my file."],["Secrétaire","Vous pouvez nous envoyer un justificatif de domicile.","You can send us proof of address."],["Vous","Est-ce que je peux vous l’envoyer par mail ?","Can I email it to you?"],["Secrétaire","Oui, indiquez votre numéro étudiant dans le message.","Yes, include your student number in the message."]],
-"Say “Can I email it to you?”",["Est-ce que je peux vous l’envoyer par mail ?","Je peux vous l’envoyer par mail ?","Puis-je vous l’envoyer par mail ?","Est-ce que je peux vous l’envoyer par e-mail ?"],"Write two lines to the office saying your proof of address is attached. Include a placeholder student number.","Bonjour, vous trouverez mon justificatif de domicile en pièce jointe. Mon numéro étudiant est le 123456. Cordialement.","Name the document, use en pièce jointe, and include the number."],
-[2,"Planning a group project","Le travail de groupe","Suggest a time, handle a conflict, and agree on the next step.",
-[["être disponible","to be available"],["décaler","to move to a different time"],["répartir les tâches","to divide up the tasks"]],
-[["Vous","Tu es disponible jeudi pour répartir les tâches ?","Are you free Thursday to divide up the tasks?"],["Camarade","J’ai cours jusqu’à dix-huit heures. On peut décaler à vendredi ?","I have class until six. Can we move it to Friday?"],["Vous","Oui, vendredi à midi, ça te va ?","Yes, does Friday at noon work for you?"],["Camarade","Parfait, on se retrouve à la bibliothèque.","Perfect, let’s meet at the library."]],
-"Say “Does Friday at noon work for you?” using tu.",["Vendredi à midi, ça te va ?","Ça te va vendredi à midi ?","Est-ce que vendredi à midi te va ?"],"Tell a classmate you have class Thursday and suggest Friday at noon at the library.","J’ai cours jeudi. On peut se retrouver vendredi à midi à la bibliothèque ?","Give a reason, a new time, and a meeting place."],
-[2,"Viewing a room","Visiter une chambre","Check what the rent includes and suggest a viewing.",
-[["le loyer","the rent"],["charges comprises","utilities or service charges included"],["une visite","a viewing"]],
-[["Vous","Bonjour, la chambre est toujours disponible ?","Hello, is the room still available?"],["Propriétaire","Oui, le loyer est de 650 euros, charges comprises.","Yes, rent is €650, charges included."],["Vous","Est-ce que le chauffage est compris ?","Is heating included?"],["Propriétaire","Oui. Vous voulez venir la voir samedi ?","Yes. Would you like to see it Saturday?"]],
-"Ask “Is heating included?”",["Est-ce que le chauffage est compris ?","Le chauffage est compris ?","Le chauffage est-il compris ?","Le chauffage est inclus ?"],"Ask if the room is available and propose a viewing Saturday morning.","Bonjour, la chambre est-elle toujours disponible ? Serait-il possible de la visiter samedi matin ?","Ask about availability and suggest a specific time politely."],
-[2,"Following up after a lecture","Après le cours","Ask a lecturer to clarify what you need to submit.",
-[["la consigne","the instruction"],["le compte rendu","the written report"],["rendre un devoir","to submit an assignment"]],
-[["Vous","Bonjour Madame, j’ai une question sur la consigne.","Hello, I have a question about the instructions."],["Enseignante","Oui, je vous écoute.","Yes, go ahead."],["Vous","Est-ce qu’on doit rendre un compte rendu individuel ?","Do we have to submit an individual report?"],["Enseignante","Non, un seul compte rendu par groupe suffit.","No, one report per group is enough."]],
-"Translate “one report per group”.",["Un compte rendu par groupe","Un seul compte rendu par groupe"],"Ask your lecturer whether the report is individual and when it is due.","Bonjour Madame, est-ce que le compte rendu est individuel ? Pour quand faut-il le rendre ?","Address the lecturer politely and ask both questions."],
-[3,"Requesting an extension","Demander un délai","Explain a setback and propose a specific new deadline.",
-[["un délai supplémentaire","an extension"],["la date limite","the deadline"],["un imprévu","an unexpected problem"]],
-[["Vous","Je vous écris au sujet du devoir à rendre lundi.","I’m writing about the assignment due Monday."],["Vous","À cause d’un imprévu, je crains de ne pas pouvoir respecter la date limite.","Because something came up, I’m afraid I won’t be able to meet the deadline."],["Enseignant","De combien de temps auriez-vous besoin ?","How much extra time would you need?"],["Vous","Serait-il possible de vous rendre le devoir mercredi ?","Would it be possible to submit the assignment to you on Wednesday?"]],
-"Translate “an extension” using délai.",["Un délai supplémentaire"],"Write a three-sentence email requesting a two-day extension for an assignment due Monday.","Bonjour Monsieur, à cause d’un imprévu, je crains de ne pas pouvoir rendre le devoir lundi. Serait-il possible de bénéficier d’un délai de deux jours et de vous le remettre mercredi ? Je vous remercie de votre compréhension.","Mention the original deadline, state your reason briefly, and request a new date with the conditional."],
-[3,"Speaking up in a seminar","Prendre la parole","Acknowledge someone’s point and offer a qualified disagreement.",
-[["cela dit","that said"],["nuancer","to qualify or add nuance"],["dans quelle mesure","to what extent"]],
-[["Camarade","À mon avis, les cours à distance sont plus accessibles.","In my view, online classes are more accessible."],["Vous","Je comprends ton point de vue. Cela dit, tout le monde n’a pas une connexion fiable.","I see your point. That said, not everyone has a reliable connection."],["Enseignante","Dans quelle mesure cela change-t-il votre avis ?","To what extent does that change your view?"],["Vous","Je dirais que cela dépend du type de cours.","I’d say it depends on the type of class."]],
-"Translate “to what extent”.",["Dans quelle mesure"],"Respond to a classmate who says all lectures should be online. Acknowledge one benefit, then qualify their claim.","Je comprends ton point de vue : on gagne du temps sur les trajets. Cela dit, certains cours se prêtent mieux aux échanges en salle. Je dirais que cela dépend du cours.","Acknowledge a benefit and connect your qualification with cela dit."],
-[3,"Resolving a flatshare issue","En colocation","Explain how a problem affects you and propose a compromise.",
-[["en semaine","on weekdays"],["se mettre d’accord","to come to an agreement"],["faire moins de bruit","to make less noise"]],
-[["Vous","Est-ce qu’on pourrait parler du bruit le soir ? J’ai du mal à me concentrer.","Could we talk about the noise in the evening? I’m having trouble concentrating."],["Colocataire","Bien sûr. Tu voudrais qu’on baisse la musique à partir de quelle heure ?","Of course. What time would you like us to turn the music down?"],["Vous","Est-ce qu’on pourrait se mettre d’accord sur vingt-deux heures en semaine ?","Could we agree on ten p.m. on weekdays?"],["Colocataire","Ça marche. On peut en reparler si besoin.","That works. We can talk about it again if needed."]],
-"Translate “to come to an agreement”.",["Se mettre d’accord","Se mettre d'accord"],"Ask your flatmate to turn down the music after 10 p.m. on weekdays. Explain why and invite their input.","J’ai du mal à travailler quand la musique est forte. Est-ce qu’on pourrait la baisser à partir de vingt-deux heures en semaine ? Qu’est-ce que tu en penses ?","Explain the impact, make a concrete request, and ask what they think."],
-[3,"Discussing a research project","Parler de son projet","Summarize a result, state a limitation, and propose a next step.",
-[["les résultats préliminaires","the preliminary results"],["l’échantillon","the sample"],["il reste à vérifier","it remains to be verified"]],
-[["Encadrante","Que montrent vos premiers résultats ?","What do your first results show?"],["Vous","Ils semblent confirmer notre hypothèse, mais l’échantillon est encore réduit.","They seem to confirm our hypothesis, but the sample is still small."],["Encadrante","Qu’est-ce qu’il reste à vérifier ?","What still needs to be verified?"],["Vous","Il reste à vérifier si les résultats se reproduisent sur un échantillon plus large.","We still need to verify whether the results are reproducible with a larger sample."]],
-"Translate “the preliminary results”.",["Les résultats préliminaires"],"Tell a supervisor that the first results are promising, the sample is small, and you plan to repeat the test.","Les résultats préliminaires sont encourageants. Cependant, l’échantillon est encore réduit. Nous prévoyons de répéter le test sur un échantillon plus large.","Give a cautious result, a specific limitation, and a concrete next step."]
-].map(([level,title,fr,description,vocab,dialogue,prompt,answers,task,model,check],id)=>({id,level,title,fr,description,vocab,dialogue,prompt,answers,task,model,check}));
+<script type="module">
+import { pathway } from "./curriculum/progression.mjs";
+import { questions as placementQuestions, assessPlacement } from "./curriculum/placement.mjs";
+import { deck, nextWord, gradeWord, attemptWord } from "./curriculum/vocabulary.mjs";
+import { lessons, grammarChapters } from "./curriculum/content.mjs";
+import { cleanExtended, mergeExtended, mergeExtendedDelta } from "./curriculum/persistence.mjs";
+import { advancedUnits, assessReading, wordCount } from "./curriculum/advanced.mjs";
+import { scenarios, respond } from "./curriculum/immersion.mjs";
+import { listeningPhrases, transcriptMatch, recognitionConstructor } from "./curriculum/listening.mjs";
+import { dailyPlan } from "./curriculum/daily-plan.mjs";
+import { summarizeGrammar, curriculumProgress } from "./curriculum/dashboard.mjs";
+import { recordAttempt, revisionQueue, masteryScore, loadMastery, saveMastery } from "./curriculum/mastery.mjs";
+import { verbs, tenses, conjugationExercises, gradeGrammar } from "./curriculum/grammar.mjs";
+import { exerciseBank, evaluateAnswer } from "./curriculum/engine.mjs";
+let accountUser = null;
+let independentAuthAvailable=false;
+let remoteProgress = null;
+const independentHosting=location.hostname==="frenchferal.srivastavaprisha29.workers.dev";
+const hostedAccounts = location.protocol==="https:" && !location.hostname.endsWith(".github.io") && (!location.hostname.endsWith(".workers.dev") || independentHosting) && !document.querySelector('meta[name="frenchferal-static"]');
+let accountReady = !hostedAccounts;
+let accountMessage = "";
+let syncJob = null;
+let pendingOperation = null;
+const pendingKey=user=>"frenchferal.pending.v1."+encodeURIComponent(user.id);
+function clearPending(user){try{localStorage.removeItem(pendingKey(user));}catch{}}
+function checkpointPending(){
+ if(!accountUser||!remoteProgress||!accountReady)return;
+ try{
+ const base=cleanProgress(remoteProgress.progress),snapshot=cleanProgress(data);
+ if(!pendingOperation&&JSON.stringify(base)===JSON.stringify(snapshot)){clearPending(accountUser);return;}
+ localStorage.setItem(pendingKey(accountUser),JSON.stringify({revision:remoteProgress.revision,generation:remoteProgress.generation,base,snapshot,operation:pendingOperation}));
+ }catch{accountMessage="Offline progress could not be saved on this device.";}
+}
+function recoverPending(user,row){
+ try{
+ const saved=JSON.parse(localStorage.getItem(pendingKey(user))||"null");
+ if(!saved)return;
+ const acknowledged=saved.operation?.id&&row.progress?.syncOperations?.includes(saved.operation.id);
+ if(saved.generation!==row.generation&&!acknowledged){clearPending(user);accountMessage="Offline progress belongs to a previous progress generation.";return;}
+ const base=cleanProgress(acknowledged?saved.operation.snapshot:saved.base);
+ const snapshot=cleanProgress(saved.snapshot);
+ setPracticeData(mergeProgress(row.progress,base,snapshot));
+ // An unacknowledged operation must keep its original delta base until retry.
+ if(!acknowledged&&saved.operation){pendingOperation={id:saved.operation.id,snapshot:mergeProgress(row.progress,base,cleanProgress(saved.operation.snapshot))};}
+ checkpointPending();
+ }catch{accountMessage="Saved offline progress could not be recovered.";}
+}
+let releaseAccountLock=null;
+async function acquireAccountLock(user){
+ if(!navigator.locks)return false;
+ return new Promise(resolve=>{
+ navigator.locks.request("frenchferal-sync:"+user.id,{ifAvailable:true},lock=>{
+ if(!lock){resolve(false);return;}
+ return new Promise(release=>{releaseAccountLock=release;resolve(true);});
+ }).catch(()=>resolve(false));
+ });
+}
+let accountEpoch = 0;
+let accountBusy = false;
+
+function cleanProgress(raw){
+  const result = blank();
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? Math.min(value, 1000000000) : 0;
+  const isDay = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  result.total = count(raw?.total);
+  result.passed = Math.min(result.total, count(raw?.passed));
+  result.streak = count(raw?.streak);
+  result.lastDay = isDay(raw?.lastDay) ? raw.lastDay : null;
+  for(const lesson of lessons){
+    const id = lesson.id;
+    if([1,2].includes(raw?.mastery?.[id])) result.mastery[id] = raw.mastery[id];
+    if(typeof raw?.items?.[id]?.weak === "boolean") result.items[id] = {weak:raw.items[id].weak};
+  }
+  if(Number.isInteger(raw?.daily?.id) && lessons[raw.daily.id] && isDay(raw.daily.day)){
+    result.daily = {id:raw.daily.id, day:raw.daily.day, complete:raw.daily.complete === true};
+  }
+  result.extended=cleanExtended(raw?.extended);
+  return result;
+}
+
+function mergeProgress(remote, before, after, importing=false){
+  const merged = cleanProgress(remote);
+  const increases = field => Math.max(0, after[field] - before[field]);
+  if(importing){
+    merged.total = Math.max(merged.total, after.total);
+    merged.passed = Math.max(merged.passed, after.passed);
+  }else{
+    merged.total += increases("total");
+    merged.passed += increases("passed");
+  }
+  for(const {id} of lessons){
+    if(after.mastery[id]) merged.mastery[id] = Math.max(merged.mastery[id] || 0, after.mastery[id]);
+    const local = after.items[id]?.weak;
+    if(local !== undefined && (importing ? !merged.items[id] : local !== before.items[id]?.weak)){
+      merged.items[id] = {weak:local};
+    }
+  }
+  if(after.lastDay && (!merged.lastDay || after.lastDay >= merged.lastDay)){
+    const previousDay = new Date(after.lastDay + "T12:00:00");
+    previousDay.setDate(previousDay.getDate()-1);
+    const continuing = merged.lastDay === day(previousDay);
+    const sameDay = merged.lastDay === after.lastDay;
+    merged.streak = Math.max(after.streak, continuing ? merged.streak + 1 : sameDay ? merged.streak : 0);
+    merged.lastDay = after.lastDay;
+  }
+  if(after.daily && (!merged.daily || after.daily.day > merged.daily.day)){
+    merged.daily = {...after.daily};
+  }else if(after.daily?.day === merged.daily?.day && after.daily?.id === merged.daily?.id && after.daily?.complete){
+    merged.daily.complete = true;
+  }
+  merged.extended=mergeExtendedDelta(merged.extended,before.extended,after.extended,importing);
+  return cleanProgress(merged);
+}
+
+async function accountRequest(path, options){
+  const response=await fetch(path,{...options,cache:"no-store",credentials:"same-origin"});
+  if(response.status===409)return null;
+  if(response.ok)return response.json();
+  const body=await response.json().catch(()=>null);
+  throw Error(body?.error || "Could not connect to your dashboard. Please try again.");
+}
+function progressRow(){
+  return accountRequest("/api/progress");
+}
+function updateProgress(user,row,changes,method="PUT"){
+  return accountRequest("/api/progress",{
+    method,
+    headers:{"Content-Type":"application/json","X-Learner":user.id},
+    body:JSON.stringify({revision:row.revision,generation:row.generation,...changes})
+  });
+}
+function accountViewChanged(){
+  if(page==="account" || page==="progress")render();
+}
+async function useAccount(user){
+  if(user?.id===accountUser?.id && accountReady)return;
+  const epoch = ++accountEpoch;
+  if(releaseAccountLock){releaseAccountLock();releaseAccountLock=null;}
+  pendingOperation=null;
+  accountUser = user;
+  accountReady = false;
+  remoteProgress = null;
+  setPracticeData(user ? blank() : guestProgress);
+  if(!user){accountReady=true;accountViewChanged();return;}
+  try{
+    if(!await acquireAccountLock(user)){
+      accountMessage=navigator.locks?"This account is open in another tab. Close that tab and select Retry connection.":"This browser does not support safe multi-tab synchronization. Guest practice remains available.";
+      accountViewChanged();return;
+    }
+    if(epoch!==accountEpoch)return;
+    const row = await progressRow();
+    if(epoch!==accountEpoch)return;
+    remoteProgress = row;
+    setPracticeData(cleanProgress(row.progress));
+    accountReady = true;
+    accountMessage = "";
+    recoverPending(user,row);
+    queueProgress();
+  }catch{
+    if(epoch!==accountEpoch)return;
+    accountMessage = "Couldn’t load your progress. Use Retry connection.";
+  }
+  if(epoch===accountEpoch){
+    if(page==="practice")go("progress");
+    else if(["today","lessons","review","grammar","advanced","listening","immersion","vocabulary","placement"].includes(page))render();
+    else accountViewChanged();
+  }
+}
+
+window.addEventListener("online",()=>{if(accountReady&&accountUser)queueProgress();});
+function queueProgress(){
+  if(!accountReady || !remoteProgress || !accountUser || syncJob)return;
+  const epoch=accountEpoch;
+  const user=accountUser;
+  syncJob=(async()=>{
+    let base=cleanProgress(remoteProgress.progress);
+    for(let attempt=0;attempt<6;attempt++){
+      if(epoch!==accountEpoch)return;
+      const snapshot=pendingOperation?.snapshot??cleanProgress(data);
+      if(!pendingOperation&&JSON.stringify(snapshot)===JSON.stringify(base))return;
+      const current=await progressRow();
+      if(epoch!==accountEpoch)return;
+      const acknowledged=pendingOperation?.id&&current?.progress?.syncOperations?.includes(pendingOperation.id);
+      if(!current || (current.generation!==remoteProgress.generation&&!acknowledged)){
+        pendingOperation=null;
+        if(current){remoteProgress=current;setPracticeData(cleanProgress(current.progress));}
+        clearPending(user);
+        throw Error("Progress was reset elsewhere. Your dashboard has been refreshed.");
+      }
+      if(!pendingOperation)pendingOperation={id:crypto.randomUUID(),snapshot};
+      checkpointPending();
+      const operation=pendingOperation.id;
+      const next=mergeProgress(current.progress,base,snapshot);
+      const written=current.progress?.syncOperations?.includes(operation)?current:await updateProgress(user,current,{progress:next,operation});
+      if(epoch!==accountEpoch)return;
+      if(!written)continue;
+      const confirmed=cleanProgress(written.progress);
+      setPracticeData(mergeProgress(confirmed,snapshot,cleanProgress(data)));
+      pendingOperation=null;
+      remoteProgress=written;
+      base=confirmed;
+      checkpointPending();
+    }
+    throw Error("Progress is waiting to sync. Select Retry sync.");
+  })().then(()=>{
+    if(epoch===accountEpoch)accountMessage="";
+  }).catch(error=>{
+    if(epoch===accountEpoch)accountMessage=error instanceof Error?error.message:"Progress is waiting to sync. Select Retry sync.";
+  }).finally(()=>{
+    syncJob=null;
+    if(epoch===accountEpoch)accountViewChanged();
+    else if(accountReady&&accountUser)queueProgress();
+  });
+}
+
+function accountPanel(){
+  const status=accountMessage ? '<p role="status" class="feedback">'+escaped(accountMessage)+'</p>' : "";
+  const button=(action,label)=>'<button class="button" type="button" data-account="'+action+'"'+(accountBusy?' disabled':'')+'>'+label+'</button>';
+  if(!hostedAccounts)return intro("Account","Guest practice is available here. Progress stays in this browser. Account synchronization is not available on this static edition.");
+  if(!accountReady)return intro("Account","Checking your connection…")+status+button("retry","Retry connection");
+  if(!accountUser)return intro("Account","Keep practicing as a guest, or sign in to sync your dashboard across devices.")+status+
+    (independentHosting?(independentAuthAvailable?'<a class="button" href="/api/auth/login">Continue with GitHub</a>':'<p>Account sign-in is not configured yet. You can continue practicing as a guest.</p>'):'<a class="button" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Daccount" target="_top">Continue with ChatGPT</a>');
+  return intro("Account",independentHosting?"You’re signed in with GitHub.":"You’re signed in with ChatGPT.")+status+
+    '<div class="card"><h3>Progress & privacy</h3><p>FrenchFeral syncs progress totals, streak, mastery, exercise scores and writing drafts. Deleting synced progress clears this content but retains an account-linked version marker to prevent outdated devices restoring it. Guest progress is stored separately in this browser.</p><div class="actions">'+
+    ((guestProgress.total || Object.values(cleanExtended(guestProgress.extended)).some(group=>Object.keys(group).length)) && !remoteProgress?.imported_guest ? button("import","Import practice from this browser"):"")+
+    button("retry","Retry sync")+button("signout","Sign out")+button("reset","Reset progress")+button("delete","Delete synced data")+'</div></div>';
+}
+
+async function accountAction(action){
+  if(accountBusy || !hostedAccounts)return;
+  if(action==="retry"){
+    if(accountReady && accountUser)queueProgress();
+    else await initializeAccount();
+    return;
+  }
+  if(!accountUser || !accountReady)return;
+  const user=accountUser;
+  const epoch=accountEpoch;
+  if(action==="reset" && !window.confirm("Reset all synced FrenchFeral progress?"))return;
+  if(action==="delete" && !window.confirm("Delete your synced FrenchFeral learning content? A version marker remains to prevent stale writes. Your guest progress and ChatGPT account are unaffected."))return;
+  accountBusy=true;
+  try{
+    if(action==="signout")queueProgress();
+    await syncJob;
+    if(epoch!==accountEpoch)return;
+    if(action==="signout"){
+      if(JSON.stringify(cleanProgress(data))!==JSON.stringify(cleanProgress(remoteProgress.progress))){
+        throw Error("Some progress is waiting to sync. Select Retry sync before signing out.");
+      }
+      if(independentHosting){await accountRequest("/api/auth/logout",{method:"POST"});window.location.href="/";}else window.top.location.href="/signout-with-chatgpt?return_to=%2F";
+      return;
+    }
+    if(action==="import"&&JSON.stringify(cleanProgress(data))!==JSON.stringify(cleanProgress(remoteProgress.progress)))throw Error("Some progress is waiting to sync. Retry sync before importing.");
+    const row=await progressRow();
+    if(epoch!==accountEpoch)return;
+    if(action==="import" && row.imported_guest)throw Error("Guest progress has already been imported into this account.");
+    const changes=action==="import" ? {
+      progress:mergeProgress(row.progress,blank(),cleanProgress(guestProgress),true),imported_guest:true
+    } : {reset:true};
+    const written=await updateProgress(user,row,changes,action==="delete"?"DELETE":"PUT");
+    if(epoch!==accountEpoch)return;
+    if(!written)throw Error("Progress changed on another device. Try again.");
+    if(action==="import"){
+      guestProgress=blank();
+      saveGuestProgress();
+    }
+    remoteProgress=written;
+    pendingOperation=null;
+    clearPending(user);
+    setPracticeData(cleanProgress(written.progress));
+    accountMessage=action==="import"?"Guest progress imported.":action==="delete"?"Synced data deleted.":"Progress reset.";
+  }catch(error){accountMessage=error.message || "Account request failed. Please try again.";}
+  finally{accountBusy=false;accountViewChanged();}
+}
+
+async function initializeAccount(){
+  if(!hostedAccounts)return;
+  try{
+    const session=await accountRequest("/api/session");
+    independentAuthAvailable=session.authAvailable===true;
+    await useAccount(session.user);
+  }catch(error){
+    accountMessage=error.message;
+    accountViewChanged();
+  }
+}
+
 const bands = ["","Foundations","Everyday independence","Academic conversations"];
 const key = "frenchferal.v1";
 const blank = () => ({version:2,total:0,passed:0,mastery:{},items:{},daily:null,lastDay:null,streak:0});
@@ -148,22 +400,22 @@ let page = new URLSearchParams(location.search).get("view")==="account" ? "accou
 let session = null;
 let guestProgress = cleanProgress(data);
 data = guestProgress;
-function setPracticeData(next){data=next;}
+function setPracticeData(next){data=next;grammarMastery=cleanExtended(next.extended).grammar;}
 function persist(){
-  if(accountUser){queueProgress();return;}
+  if(accountUser){checkpointPending();queueProgress();return;}
   guestProgress=data;
   saveGuestProgress();
 }
 function saveGuestProgress(){
-  try { localStorage.setItem(key,JSON.stringify(guestProgress)); }
-  catch { storageAvailable = false; notice.textContent = "Progress could not be saved on this browser."; }
+  try { localStorage.setItem(key,JSON.stringify(guestProgress)); storageAvailable=true; return true; }
+  catch { storageAvailable = false; notice.textContent = "Progress could not be saved on this browser."; return false; }
 }
 function day(date = new Date()){
   return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
 }
 const escaped = value => String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const normalize = value => value.normalize("NFD").toLowerCase().replace(/\p{M}/gu,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
-const correct = (answer,lesson) => lesson.answers.some(value=>normalize(value)===normalize(answer));
+const correct = (answer,lesson) => evaluateAnswer(answer, exerciseBank.find(item=>item.kind==="lesson-checkpoint" && item.legacyLessonId===lesson.id)).correct;
 const studied = id => Boolean(data.mastery[id]);
 const checked = id => data.mastery[id]===2;
 function addToTotals(id,passed){
@@ -179,18 +431,14 @@ function completeLesson(id,passed){
   if(data.daily?.day===today && data.daily.id===id)data.daily.complete=true;
   persist();
 }
-function level(){
-  if(lessons.filter(l=>l.level===2 && checked(l.id)).length>=3) return 3;
-  if(lessons.filter(l=>l.level===1 && checked(l.id)).length>=3) return 2;
-  return 1;
-}
+function level(){return Math.min(3,pathway(data).active); }
 function misses(){return lessons.filter(l=>data.items[l.id]?.weak);}
 function reviewItems(exclude=-1,limit=2){
   const seen = lessons.filter(l=>l.id!==exclude && data.items[l.id]);
   return seen.sort((a,b)=>Number(data.items[b.id].weak)-Number(data.items[a.id].weak)).slice(0,limit);
 }
 function daily(){
-  if(data.daily?.day===day()) return lessons[data.daily.id];
+  if(data.daily?.day===day()&&lessons[data.daily.id]?.level===level()) return lessons[data.daily.id];
   const pool = lessons.filter(l=>l.level===level());
   const next = pool.find(l=>!studied(l.id))||pool.find(l=>!checked(l.id))||pool[Math.floor(Date.now()/86400000)%pool.length];
   data.daily={day:day(),id:next.id,complete:false};
@@ -255,7 +503,7 @@ function playAudio(player){
   const utterance=new SpeechSynthesisUtterance(player.dataset.phrase);
   utterance.lang=voice?.lang || "fr-FR";
   if(voice)utterance.voice=voice;
-  utterance.rate=.86;
+  utterance.rate=Number(player.querySelector("select[data-rate]")?.value||.86);
   playback={player,utterance,paused:false};
   const finish=()=>{
     if(playback?.utterance!==utterance)return false;
@@ -276,6 +524,7 @@ function togglePause(player){
   syncPlayback();
 }
 speech?.addEventListener("voiceschanged",refreshVoices);
+app.addEventListener("click",event=>{if(event.target.id==="revise-grammar"){const id=revisionQueue(grammarMastery).find(id=>{const [t,v]=id.split(".");return tenses.includes(t)&&verbs.includes(v);});if(id){[selectedTense,selectedVerb]=id.split(".");render();}}});
 app.addEventListener("change",event=>{
   if(event.target.id!=="french-voice")return;
   voiceURI=event.target.value;
@@ -289,12 +538,18 @@ const voicePicker = () => `<div class="voice-picker">
 const listenButton = text => `<div class="audio-controls" role="group" aria-label="French audio controls" data-phrase="${escaped(text)}">
   <button class="listen" type="button" data-audio="play">♪ Listen</button>
   <button class="listen" type="button" data-audio="pause" disabled>Pause</button>
-  <button class="listen" type="button" data-audio="repeat" title="Replay from the beginning">Repeat</button>
+  <button class="listen" type="button" data-audio="repeat" title="Replay from the beginning">Repeat</button><label>Speed <select data-rate><option value=".65">Slow</option><option value=".86" selected>Normal</option><option value="1.1">Fast</option></select></label>
 </div>`;
 function btn(action,label,value="",style="button"){
   return '<button type="button" class="'+style+'" data-action="'+action+'" data-value="'+value+'">'+label+'</button>';
 }
 function intro(title,subtitle){return '<div class="intro"><h1>'+title+'</h1><p class="muted">'+subtitle+'</p></div>';}
+function dailyPlanPanel(){
+ const lesson=daily();
+ const plan=dailyPlan({lessons,level:level(),weakIds:misses().map(l=>l.id),mastery:grammarMastery,dailyId:lesson.id,dailyComplete:data.daily.complete});
+ if(nextWord(cleanExtended(data.extended).vocabulary,level())){plan.tasks.push({kind:"vocabulary",id:"vocabulary",title:"Vocabulary recall",minutes:3});plan.minutes+=3;}
+ return `<section class="section card"><h3>Your personalized study plan</h3><p>${plan.tasks.length} activities · about ${plan.minutes} minutes</p>${plan.tasks.length?`<ul class="rows">${plan.tasks.map(t=>`<li><div><strong>${escaped(t.title)}</strong><small>${t.kind==="review"?"Phrase recall":t.kind==="grammar"?"Conjugation revision":t.kind==="vocabulary"?"Spaced vocabulary recall":"Lesson: vocabulary, dialogue and listening"} · ${t.minutes} min</small></div>${btn(t.kind==="vocabulary"?"go":t.kind==="grammar"?"adaptive-review":t.kind==="review"?"review":"start","Practice →",t.id,"ghost")}</li>`).join("")}</ul>`:"<p>Today's recommended activities are complete. You can still practice freely.</p>"}</section>`;
+}
 function today(){
   const lesson = daily();
   const completed = data.daily.complete;
@@ -325,6 +580,7 @@ function today(){
       <span class="scene-name">${lessons[index].title}</span>
       <span class="scene-arrow" aria-hidden="true">→</span>
     </button>`).join("")}</div>
+    ${dailyPlanPanel()}
     <div class="field-notes" aria-label="Practice overview">
       <div><span class="eyebrow">Streak</span><strong>${streak()} ${streak() === 1 ? "day" : "days"}</strong></div>
       <div><span class="eyebrow">Difficulty</span><strong>${bands[level()]}</strong></div>
@@ -343,9 +599,18 @@ function review(){
   '<section class="section card"><h3>Earlier lessons</h3>'+ (previous.length?'<ul class="rows">'+previous.map(reviewRow).join("")+'</ul>':'<p class="muted">Submit a checkpoint to add a prompt to your review.</p>')+'</section>';
 }
 function reviewRow(l){return '<li><strong>'+l.title+'</strong>'+btn("review","Recall phrase",l.id,"ghost")+'</li>';}
+function extendedResultsPanel(){const results=Object.entries(cleanExtended(data.extended).results);return `<section class="section card"><h3>Recent skill results</h3>${results.length?`<ul class="rows">${results.map(([id,v])=>`<li><strong>${escaped(id.replaceAll("."," · "))}</strong><span>${v.score}%</span></li>`).join("")}</ul>`:"<p>No recorded skill results yet.</p>"}<p class="note">Latest exercise scores, not CEFR proficiency ratings.</p></section>`;}
+function adaptiveDashboard(){
+ const summary=summarizeGrammar(grammarMastery);
+ const levels=curriculumProgress(lessons,studied,checked);
+ return `<section class="section card"><h3>Curriculum coverage</h3><p>Lesson completion is not a certified CEFR assessment.</p><ul class="rows">${levels.map(l=>`<li><strong>${l.level}</strong><span>${l.studied}/${l.total} studied · ${l.passed} checkpoints passed</span></li>`).join("")}</ul></section>
+ <section class="section card"><h3>Grammar mastery</h3><p>${summary.practiced}/${summary.total} forms practiced · ${summary.due} due now</p><ul class="rows">${summary.topics.map(t=>`<li><strong>${t.tense}</strong><span>${t.accuracy===null?"Not practiced":t.accuracy+"% accuracy"} · ${t.practiced}/${t.total} forms · ${t.due} due</span></li>`).join("")}</ul>
+ <h3>Seven-day revision outlook</h3><ul class="rows">${summary.calendar.map(d=>`<li><span>${d.day===0?"Next 24 hours (including overdue)":"In "+d.day+" days"}</span><strong>${d.count}</strong></li>`).join("")}</ul>
+ ${summary.recommendation?btn("adaptive-review","Start recommended revision",summary.recommendation):btn("go","Practice grammar","grammar","ghost")}<p class="note">Grammar history is stored on this browser.</p></section>`;
+}
 function progress(){
   const rate=data.total?Math.round(100*data.passed/data.total)+"%":"—";
-  const passes=lessons.filter(l=>l.level===level()&&checked(l.id)).length;
+  const route=pathway(data);const passes=route.levels[level()-1].passed;const required=route.levels[level()-1].required;
   if(hostedAccounts&&!accountReady)return intro("Dashboard","Loading saved practice…")+btn("go","Account","account");
   const next = daily();
   const weak = misses();
@@ -354,9 +619,10 @@ function progress(){
   '<section class="card"><div class="eyebrow">Today’s practice</div><h3>'+next.title+'</h3><p>'+next.description+'</p><div class="dashboard-actions">'+btn("start",data.daily.complete?"Practice again":"Start lesson",next.id)+btn("go",accountUser?"Manage account":"Sign in or create an account","account","ghost")+'</div></section>'+
   '<div class="section">'+
   '<div class="progress-grid"><div class="card"><strong>'+lessons.filter(l=>studied(l.id)).length+' / '+lessons.length+'</strong>Lessons done</div><div class="card"><strong>'+rate+'</strong>Checkpoint accuracy</div><div class="card"><strong>'+streak()+'</strong>Day streak</div></div>'+
-  '<section class="section card"><h3>'+bands[level()]+'</h3><p>'+(level()<3?passes+' / 3 distinct lesson checkpoints passed at this level. Pass three to unlock '+bands[level()+1]+'.':'You’ve unlocked all three difficulty levels.')+'</p>'+(level()<3?'<div class="meter" role="progressbar" aria-label="Difficulty unlock" aria-valuenow="'+passes+'" aria-valuemin="0" aria-valuemax="3"><span style="width:'+Math.min(100,passes/3*100)+'%"></span></div>':'')+'</section>'+
+  '<section class="section card"><h3>'+bands[level()]+'</h3><p>'+(level()<3?passes+' / '+required+' distinct lesson checkpoints passed at this level. Reach the target to unlock '+bands[level()+1]+'.':'You’ve unlocked all three difficulty levels.')+'</p>'+(level()<3?'<div class="meter" role="progressbar" aria-label="Difficulty unlock" aria-valuenow="'+passes+'" aria-valuemin="0" aria-valuemax="'+required+'"><span style="width:'+Math.min(100,passes/required*100)+'%"></span></div>':'')+'</section>'+
   '</div><section class="section card"><h3>Weak areas</h3>'+(weak.length?'<ul class="rows">'+weak.map(reviewRow).join("")+'</ul>':'<p>No phrases need review yet.</p>')+'</section>'+
   '<section class="section card"><h3>Suggested grammar</h3><p>'+grammarChapters[grammarPick][1]+'</p>'+btn("grammar","Study topic →",grammarPick,"ghost")+'</section>'+
+  dailyPlanPanel()+adaptiveDashboard()+extendedResultsPanel()+`<section class="card"><h3>Learning pathway</h3><p>Recommended: ${["A1","A2","B1","B2"][route.recommended-1]} · Earned: ${["A1","A2","B1","B2"][route.earned-1]}</p>${route.levels.map(l=>`<p>${["A1","A2","B1"][l.level-1]}: ${l.passed}/${l.total} checkpoints (target ${l.required})</p>`).join("")}<p>B2 reading: ${route.advancedPassed}/${route.advancedTotal} · B2 immersion: ${route.immersionPassed}/${route.immersionTotal}</p>${btn("go","Advanced practice","advanced")}</section>`+
   (accountMessage?'<p class="feedback" role="status">'+escaped(accountMessage)+'</p>':'')+
   '<p class="note">Progress uses totals and current review status. Exercises and listening do not create activity history.</p>';
 }
@@ -390,66 +656,6 @@ function practice(){
     '<form data-form="response"><label for="answer">Your response in French</label><textarea id="answer" lang="fr" name="answer" required maxlength="1200"></textarea><div class="actions"><button class="button">Submit response</button></div></form>')+'</div>';
   return '<div class="practice"><div class="step-head">'+btn("go",s.reviewOnly?"← Review":"← Today",s.reviewOnly?"review":"today","ghost")+'<span class="pill">'+(s.index+1)+' / '+s.steps.length+'</span></div><div class="meter" role="progressbar" aria-label="Session step" aria-valuenow="'+(s.index+1)+'" aria-valuemin="0" aria-valuemax="'+s.steps.length+'"><span style="width:'+((s.index+1)/s.steps.length*100)+'%"></span></div><h2>'+titles[kind]+'</h2><div class="eyebrow" lang="fr">'+lesson.fr+'</div>'+content+'</div>';
 }
-const grammarChapters = [
-["Foundations","Building a sentence","Start with a subject, a verb, then the rest of the sentence. The subject tells you who does the action. Use tu with a classmate you know and vous with a lecturer or a group. On often means “we” in conversation, but takes the same verb form as il or elle.",
-[["Je cherche la salle 204.","I’m looking for room 204."],["On travaille à la bibliothèque.","We’re working at the library."]],
-[["Replace nous with on and conjugate travailler. « ___ à la bibliothèque. »","On travaille"],["You are asking a lecturer. Choose tu or vous. « ___ parlez anglais ? »","Vous"]]],
-["Foundations","Nouns, articles and agreement","Learn each noun with its article. Use un or une for “a”, des for plural “some”, and le, la or les for “the”. Le and la become l’ before a vowel or silent h. Adjectives usually follow the noun and agree in gender and number.",
-[["une petite salle → des petites salles","a small room → some small rooms"],["le nouveau cours → les nouveaux cours","the new class → the new classes"]],
-[["Add the indefinite article. « ___ salle »","une"],["Make petite plural. « les ___ salles »","petites"]]],
-["Foundations","Être and avoir","Être means “to be” and avoir means “to have”. Learn these present forms separately. French uses avoir for age and expressions like avoir faim and avoir besoin de.",
-[["je suis · tu es · il/elle/on est · nous sommes · vous êtes · ils/elles sont","être, present tense"],["j’ai · tu as · il/elle/on a · nous avons · vous avez · ils/elles ont","avoir, present tense"],["J’ai besoin d’une carte étudiante.","I need a student ID."]],
-[["« Nous ___ en cours. » Use être.","sommes"],["« Elles ___ un examen demain. » Use avoir.","ont"]]],
-["Foundations","Present tense and verb endings","The infinitive is the dictionary form. For regular -er verbs, drop -er and add -e, -es, -e, -ons, -ez, -ent. For regular verbs like finir, drop -ir and add -is, -is, -it, -issons, -issez, -issent. For verbs like attendre, drop -re and add -s, -s, nothing, -ons, -ez, -ent. Learn irregular verbs separately.",
-[["Je parle français en cours.","I speak French in class."],["Nous finissons à midi.","We finish at noon."],["Elle attend le métro.","She is waiting for the métro."]],
-[["« Vous ___ le français. » Use étudier.","étudiez"],["« Ils ___ le devoir. » Use finir.","finissent"],["« Tu ___ le bus. » Use attendre.","attends"]]],
-["Foundations","Negation and questions","For standard written negation, put ne … pas around the conjugated verb. Use n’ before a vowel or silent h. In speech, a statement can become a question with rising intonation. Est-ce que works in both neutral speech and writing.",
-[["Je n’ai pas cours demain.","I don’t have class tomorrow."],["Est-ce que le bureau est ouvert ?","Is the office open?"],["À quelle heure commence le cours ?","What time does the class start?"]],
-[["Make « Je parle vite. » negative.","Je ne parle pas vite"],["Complete « ___ le cours commence à neuf heures ? » with the neutral question phrase.","Est-ce que"]]],
-["Foundations","Prepositions, places and quantities","Use à for cities, en for most feminine countries, and au for masculine countries starting with a consonant. À + le becomes au, and à + les becomes aux. De + le becomes du, and de + les becomes des. Use du, de la or de l’ for an unspecified amount.",
-[["J’étudie à Paris, en France.","I study in Paris, in France."],["Je vais au secrétariat.","I’m going to the office."],["Je voudrais de l’eau.","I’d like some water."]],
-[["« Je vais ___ secrétariat. » Combine à + le.","au"],["« Je voudrais ___ eau. » Use the partitive article.","de l’eau"]]],
-["Foundations","Possessives and demonstratives","Choose mon, ma or mes according to what is owned. Use mon before a feminine noun that starts with a vowel or silent h. To point out a noun, use ce, cet, cette or ces. Cet goes before a masculine singular noun starting with a vowel or silent h.",
-[["mon dossier · ma carte · mes notes","my file · my card · my notes"],["cet examen · cette salle · ces livres","this exam · this room · these books"]],
-[["« ___ carte étudiante » Use “my”.","ma"],["« ___ entretien » Use “this”.","cet"]]],
-["Everyday French","Common irregular verbs","Use aller for going, faire for doing, and prendre for taking. Pouvoir, vouloir and devoir are followed by an infinitive when a second verb expresses what you can, want or must do.",
-[["Nous allons à la bibliothèque.","We’re going to the library."],["Vous faites le compte rendu. Je prends le métro.","You’re writing the report. I’m taking the métro."],["Je peux entrer ? Vous voulez venir ? On doit partir.","Can I come in? Do you want to come? We have to leave."]],
-[["« Nous ___ un exposé. » Use faire.","faisons"],["« Vous ___ rendre ce devoir. » Use devoir.","devez"],["« Je ___ la ligne 6. » Use prendre.","prends"]]],
-["Everyday French","Near future and recent past","Conjugate aller in the present and add the infinitive for something you are going to do. Conjugate venir in the present and use de + infinitive for something you have just done. De becomes d’ before a vowel or silent h.",
-[["Je vais envoyer le document.","I’m going to send the document."],["On vient d’arriver.","We’ve just arrived."]],
-[["« Demain, nous ___ visiter le campus. » Use aller.","allons"],["« Je viens ___ arriver. » Complete the recent past.","d’"]]],
-["Everyday French","Passé composé","Use the present of avoir or être plus the past participle for a completed past event. Many regular participles end in -é, -i or -u. Most verbs use avoir. Common verbs such as arriver and partir, and pronominal verbs, use être. With intransitive arriver and partir, the participle agrees with the subject.",
-[["J’ai rendu mon devoir.","I submitted my assignment."],["Elles sont arrivées en avance.","They arrived early."],["J’ai pris le métro.","I took the métro."]],
-[["« Vous ___ fini le devoir. » Add the auxiliary.","avez"],["« Elles sont ___ à midi. » Use partir.","parties"]]],
-["Everyday French","Imparfait versus passé composé","Use the imparfait for background, ongoing states and repeated past habits. Use the passé composé to tell what happened on a particular occasion. For most imparfait forms, remove -ons from the present nous form and add -ais, -ais, -ait, -ions, -iez, -aient. Être uses ét-.",
-[["Quand j’habitais à Paris, je prenais souvent le métro.","When I lived in Paris, I often took the métro."],["Il pleuvait quand je suis sortie.","It was raining when I went out."]],
-[["« Avant, je ___ souvent à la bibliothèque. » Use travailler in the imparfait.","travaillais"],["« Hier, le cours ___ à neuf heures pile. » Use commencer in the passé composé.","a commencé"]]],
-["Everyday French","Object and reflexive pronouns","Use le, la or les for a direct object and lui or leur for an indirect recipient in patterns like parler à quelqu’un. These pronouns usually go before the conjugated verb. If they belong to an infinitive, put them before that infinitive. Reflexive verbs use me, te, se, nous, vous or se with the matching subject.",
-[["Je lis le mail. → Je le lis.","I’m reading the email. → I’m reading it."],["Je vais parler à la professeure. → Je vais lui parler.","I’m going to talk to the lecturer. → I’m going to talk to her."],["Je me lève à sept heures.","I get up at seven."]],
-[["« Je ___ lis. » Replace les consignes.","les"],["« Je vais ___ parler. » Replace à mes camarades.","leur"]]],
-["Everyday French","Y and en","Y often replaces a place or an à phrase referring to a thing. En often replaces a de phrase or an indefinite quantity. Keep an explicit number or quantity after the verb when using en.",
-[["Tu vas à la bibliothèque ? Oui, j’y vais.","Are you going to the library? Yes, I am."],["Tu as deux stylos ? Oui, j’en ai deux.","Do you have two pens? Yes, I have two."]],
-[["« Vous allez à Paris ? Oui, nous ___ allons. »","y"],["« Tu veux du café ? Oui, j’___ veux. »","en"]]],
-["Everyday French","Imperatives and comparisons","For a command, use the tu, nous or vous verb form without the subject. Most regular -er verbs drop the final s in the tu imperative. For comparison, use plus, aussi or moins + adjective + que. Use meilleur for “better” when describing a noun and mieux when describing how something is done.",
-[["Prenez le métro jusqu’à Odéon.","Take the métro to Odéon."],["Cette salle est plus calme que l’autre.","This room is quieter than the other one."]],
-[["Give a vous command using prendre. « ___ la ligne 6. »","Prenez"],["Add “as quiet as”. « Cette salle est ___ l’autre. »","aussi calme que"]],
-],
-["University French","Future simple","Use the future simple for predictions and future events. Add -ai, -as, -a, -ons, -ez, -ont to the future stem. For many verbs it is the infinitive, with the final e removed from -re verbs. Common irregular stems include ser-, aur-, ir- and fer-.",
-[["Je rendrai le rapport jeudi.","I’ll submit the report on Thursday."],["Nous irons au séminaire lundi.","We’ll go to the seminar on Monday."]],
-[["« Vous ___ un créneau demain ? » Use avoir in the future.","aurez"],["« Nous ___ le rapport mardi. » Use rendre in the future.","rendrons"]]],
-["University French","Conditional and polite requests","Use the future stem with the imparfait endings for the present conditional. It is useful for requests and for hypothetical results. Je voudrais is a polite way to ask for something.",
-[["Pourriez-vous confirmer la date limite ?","Could you confirm the deadline?"],["Avec plus de temps, je relirais le rapport.","With more time, I would reread the report."]],
-[["« Je ___ un délai supplémentaire. » Use vouloir in the conditional.","voudrais"],["« Vous ___ relire mon rapport ? » Use pouvoir in the conditional.","pourriez"]]],
-["University French","Relative clauses","Use qui when the relative word is the subject of the following verb. Use que when another subject follows and the relative word is its direct object. Où refers to a place or time. Dont replaces de plus its antecedent.",
-[["Le cours qui commence à neuf heures.","The class that starts at nine."],["Le livre que je lis.","The book that I’m reading."],["Le sujet dont on parle.","The subject we’re talking about."]],
-[["« La salle ___ nous travaillons. »","où"],["« Le document ___ vous cherchez. »","que"],["« Le projet ___ nous parlons. » Hint: parler de.","dont"]]],
-["University French","Pluperfect and si clauses","Use the imparfait of avoir or être plus the participle for an event that had already happened. For a real possibility, use si + present, then a present, future, or command as appropriate. For a hypothetical present situation, use si + imparfait, then the conditional.",
-[["J’avais déjà envoyé le dossier quand le bureau m’a appelée.","I had already sent the file when the office called me."],["Si j’ai le temps, je passerai au bureau.","If I have time, I’ll stop by the office."],["Si j’avais le temps, je passerais au bureau.","If I had time, I would stop by the office."]],
-[["« Nous ___ déjà fini quand elle est arrivée. » Add the pluperfect auxiliary.","avions"],["« Si j’avais plus de temps, je ___ davantage. » Use étudier.","étudierais"]]],
-["University French","Present subjunctive","After expressions of necessity, wishes or doubt such as il faut que, je veux que and je doute que, use the subjunctive. Many verbs use the present ils stem for je, tu, il and ils forms. Nous and vous often use the present nous stem. Learn irregular forms such as soit, ait, fasse and aille.",
-[["Il faut que vous rendiez le rapport vendredi.","You need to submit the report on Friday."],["Je voudrais que le dossier soit complet.","I’d like the file to be complete."]],
-[["« Il faut que tu ___ le formulaire. » Use finir.","finisses"],["« Il faut qu’elle ___ au secrétariat. » Use aller.","aille"]]]
-];
 const grammarForm = (chapter, selected) => chapter[4].map(([prompt, answer], index) => {
   const result = selected?.[index];
   return `<div class="grammar-question">
@@ -459,12 +665,18 @@ const grammarForm = (chapter, selected) => chapter[4].map(([prompt, answer], ind
   </div>`;
 }).join("");
 let grammarIndex = null;
+let grammarMastery=cleanExtended(data.extended).grammar;
+if(!Object.keys(grammarMastery).length&&!accountUser){grammarMastery=loadMastery(localStorage);data.extended=mergeExtended(data.extended,{grammar:grammarMastery});if(saveGuestProgress()){try{localStorage.removeItem("frenchferal.grammar.v1");}catch{}}}
+let selectedVerb = "être";
+let selectedTense = "present";
+function conjugationPanel(){const due=revisionQueue(grammarMastery).filter(id=>{const [t,v]=id.split(".");return tenses.includes(t)&&verbs.includes(v);});return `<section class="section card"><h3>Verb conjugation</h3><p id="revision-count">${due.length} forms due for revision</p>${due.length?`<button type="button" class="button ghost" id="revise-grammar">Revise weak or due forms</button>`:""}<label for="tense-choice">Tense</label><select id="tense-choice">${tenses.map(t=>`<option ${t===selectedTense?"selected":""}>${t}</option>`).join("")}</select><label for="verb-choice">Verb</label><select id="verb-choice">${verbs.map(v=>`<option ${v===selectedVerb?"selected":""}>${v}</option>`).join("")}</select><form data-form="conjugation"><p>Enter the verb form only, without the subject.</p>${conjugationExercises(selectedVerb,selectedTense).map((q,i)=>`<div class="grammar-question"><label for="conj-${i}">${q.prompt} ${masteryScore(grammarMastery[q.id])===null?"":`(${masteryScore(grammarMastery[q.id])}% accuracy)`}</label><input id="conj-${i}" name="answer" required lang="fr" autocomplete="off"><p data-feedback="${i}" role="status"></p></div>`).join("")}<button class="button">Check conjugation</button></form></section>`;}
+
 let grammarResults = null;
 function grammar(){
   if(grammarIndex===null){
     const groups=["Foundations","Everyday French","University French"];
     return intro("Grammar","French rules explained in English, with examples from student life in Paris.")+
-    groups.map(group=>`<section class="section card"><h3>${group}</h3><ul class="rows">${grammarChapters.map(([category,title],i)=>category===group?`<li><strong>${title}</strong>${btn("grammar","Study →",i,"ghost")}</li>`:"").join("")}</ul></section>`).join("")+
+    conjugationPanel()+groups.map(group=>`<section class="section card"><h3>${group}</h3><ul class="rows">${grammarChapters.map(([category,title],i)=>category===group?`<li><strong>${title}</strong>${btn("grammar","Study →",i,"ghost")}</li>`:"").join("")}</ul></section>`).join("")+
     '<p class="note">References <a href="https://laits.utexas.edu/fi/" target="_blank" rel="noopener noreferrer">Français interactif</a> and <a href="https://laits.utexas.edu/tex/gr/" target="_blank" rel="noopener noreferrer">Tex’s French Grammar, University of Texas at Austin</a>. Examples and exercises were written for FrenchFeral.</p>';
   }
   const [group,title,rule,examples]=grammarChapters[grammarIndex];
@@ -489,11 +701,55 @@ function checkGrammar(form){
   form.querySelector("button").focus({preventScroll:true});
 }
 
+let advancedIndex=0;
+let draftSyncTimer=null;
+function saveExtended(group,id,value){if(!accountReady||accountBusy)return;data.extended=mergeExtended(data.extended,{[group]:{[id]:{...value,last:Date.now()}}});if(group==="drafts"&&accountUser){checkpointPending();clearTimeout(draftSyncTimer);const epoch=accountEpoch;draftSyncTimer=setTimeout(()=>{if(epoch===accountEpoch)persist();},600);}else persist();}
+function advanced(){
+ const u=advancedUnits[advancedIndex];
+ return intro("Advanced French","B2-oriented academic and professional practice; not a certified B2 course.")+`<section class="card"><label for="advanced-unit">Unit</label><select id="advanced-unit">${advancedUnits.map((v,i)=>`<option value="${i}" ${i===advancedIndex?"selected":""}>${escaped(v.title)}</option>`).join("")}</select><h3 lang="fr">${escaped(u.title)}</h3><p lang="fr">${escaped(u.text)}</p>${listenButton(u.text)}<form data-form="advanced-reading"><fieldset><legend lang="fr">${escaped(u.question)}</legend>${u.choices.map((c,i)=>`<label><input type="radio" name="choice" value="${i}" required> ${escaped(c)}</label>`).join("")}</fieldset><button class="button">Check comprehension</button></form><p id="advanced-feedback" role="status"></p></section><section class="section card"><h3>Writing workshop</h3><label for="advanced-draft" lang="fr">${escaped(u.writing)}</label><textarea id="advanced-draft" lang="fr" rows="9" maxlength="5000">${escaped(data.extended?.drafts?.[u.id]?.text||"")}</textarea><p id="advanced-count" aria-live="polite">${wordCount(data.extended?.drafts?.[u.id]?.text||"")} words</p><h4>Self-review checklist</h4>${u.criteria.map(c=>`<label><input type="checkbox"> ${escaped(c)}</label>`).join("")}<p class="note">Self-assessment only. Drafts are saved to your current learner profile; signed-in drafts are queued for sync.</p></section>`;
+}
+app.addEventListener("input",event=>{if(event.target.id==="advanced-draft"){document.querySelector("#advanced-count").textContent=wordCount(event.target.value)+" words";saveExtended("drafts",advancedUnits[advancedIndex].id,{text:event.target.value});}});
+let activeScene=null,sceneNode=0,sceneFeedback="",sceneDone=false,sceneAttempts=0,sceneCorrect=0;
+function immersion(){
+ if(!activeScene)return intro("Paris immersion","Choose a conversation and practice contextual French.")+`<section class="card"><ul class="rows">${scenarios.map(s=>`<li><strong>${s.level} · ${escaped(s.title)}</strong>${btn("scene","Start conversation",s.id,"ghost")}</li>`).join("")}</ul></section>`;
+ const scene=activeScene;
+ if(sceneDone)return intro(scene.title,"Conversation complete")+`<section class="card"><p>${sceneCorrect} correct choices out of ${sceneAttempts} attempts.</p><p>${escaped(sceneFeedback)}</p>${btn("scene","Try again",scene.id)}${btn("scene-exit","All scenarios","","ghost")}</section>`;
+ const node=scene.nodes[sceneNode];
+ return intro(scene.title,scene.level+" · Conversation practice")+`<section class="card"><p>Turn ${sceneNode+1} of ${scene.nodes.length}</p><h3 lang="fr">${escaped(node.prompt)}</h3>${listenButton(node.prompt)}<p>Choose your response:</p><div class="actions">${node.choices.map((c,i)=>btn("scene-choice",escaped(c.text),i,"ghost")).join("")}</div><p role="status">${escaped(sceneFeedback)}</p>${btn("scene-exit","All scenarios","","ghost")}</section>`;
+}
+let listeningIndex=0,listeningMode="dictation",recognition=null;
+function cancelRecognition(){const active=recognition;recognition=null;if(active)try{active.abort();}catch{}}
+function listening(){
+ const p=listeningPhrases[listeningIndex];
+ return intro("Listening and speaking","Practice everyday French phrases.")+`<section class="card"><label for="listen-mode">Practice mode</label><select id="listen-mode"><option value="dictation" ${listeningMode==="dictation"?"selected":""}>Dictation</option><option value="repeat" ${listeningMode==="repeat"?"selected":""}>Listen and repeat</option></select><p>Phrase ${listeningIndex+1} of ${listeningPhrases.length}</p>${voicePicker()}${listenButton(p.fr)}${listeningMode==="repeat"?`<p lang="fr">${escaped(p.fr)}</p><p>${escaped(p.en)}</p><button type="button" id="speech-start" class="button" ${recognitionConstructor(window)?"":"disabled"}>Start microphone</button><button type="button" id="speech-stop" class="ghost">Stop microphone</button>${recognitionConstructor(window)?"":`<p role="status">Automatic speech recognition is unavailable in this browser. Listen and repeat aloud, or switch to dictation. No speaking score will be recorded.</p>`}<p class="note">Speech recognition may send audio to your browser provider. The app does not store recordings. Transcript matching is not pronunciation scoring.</p>`:`<form data-form="dictation"><label for="dictation-answer">Type what you hear</label><input id="dictation-answer" name="answer" lang="fr" required maxlength="300" autocomplete="off"><button class="button">Check dictation</button></form>`}<p id="listen-feedback" role="status"></p><button type="button" id="listen-next" class="ghost">Next phrase →</button></section>`;
+}
+function startRecognition(){
+ const C=recognitionConstructor(window),out=document.querySelector("#listen-feedback");
+ if(!C||!out||recognition)return;
+ stopPlayback();let r;try{r=new C();}catch{out.textContent="Speech recognition could not initialize. Repeat aloud or use dictation.";return;}recognition=r;r.lang="fr-FR";r.interimResults=false;r.continuous=false;
+ const expected=listeningPhrases[listeningIndex].fr;
+ r.onresult=e=>{if(recognition!==r)return;const actual=e.results[0][0].transcript;const score=transcriptMatch(expected,actual);saveExtended("results","listening."+listeningPhrases[listeningIndex].id+"-repeat",{score:score.similarity});out.textContent="Recognized: "+actual+" · Word match: "+score.similarity+"%. Expected: "+expected;};
+ r.onerror=e=>{if(recognition!==r)return;recognition=null;const messages={"not-allowed":"Microphone permission denied.","service-not-allowed":"Speech recognition service is unavailable.","audio-capture":"No usable microphone detected.","no-speech":"No speech detected.","network":"Speech recognition network error.","aborted":"Microphone stopped."};out.textContent=(messages[e.error]||"Speech recognition unavailable.")+" Repeat aloud or use dictation; no speaking score was recorded.";};
+ r.onend=()=>{if(recognition===r)recognition=null;};
+ try{r.start();out.textContent="Listening…";}catch{recognition=null;out.textContent="Could not start microphone. Repeat aloud or use dictation.";}
+}
+function placement(){
+ return intro("Placement assessment","A short diagnostic of reading, grammar and vocabulary. It is not a CEFR certification or a speaking assessment.")+`<section class="card"><form data-form="placement">${placementQuestions.map(q=>`<fieldset><legend>${q.id+1}. ${escaped(q.prompt)}</legend>${q.choices.map((c,i)=>`<label><input type="radio" name="placement-${q.id}" value="${i}" required> ${escaped(c)}</label>`).join("")}</fieldset>`).join("")}<button class="button">Get recommendation</button></form><div id="placement-result" role="status"></div></section>`;
+}
+let vocabDirection="fr";
+function vocabulary(){
+ const state=cleanExtended(data.extended).vocabulary;
+ const word=nextWord(state,level());
+ const eligible=deck.filter(w=>w.level<=level());
+ return intro("Vocabulary","Recall words and phrases at spaced intervals.")+ `<section class="card"><p>${eligible.filter(w=>state[w.id]).length}/${eligible.length} practiced · ${eligible.filter(w=>state[w.id]?.due<=Date.now()).length} due</p><label for="vocab-direction">Translate into</label><select id="vocab-direction"><option value="fr" ${vocabDirection==="fr"?"selected":""}>French</option><option value="en" ${vocabDirection==="en"?"selected":""}>English</option></select>${word?`<form data-form="vocabulary" data-word="${word.id}"><h3 lang="${vocabDirection==="fr"?"en":"fr"}">${escaped(vocabDirection==="fr"?word.en:word.fr)}</h3><label for="vocab-answer">Your translation</label><input id="vocab-answer" name="answer" lang="${vocabDirection}" required autocomplete="off"><button class="button">Check word</button></form><p id="vocab-feedback" role="status"></p><button id="vocab-next" type="button" hidden>Next word</button>`:"<p>All available words are reviewed. Come back when revision is due.</p>"}</section>`;
+}
+document.addEventListener("change",e=>{if(e.target.id==="vocab-direction"){vocabDirection=e.target.value;render();}});
 function render(focus=false){
+  cancelRecognition();
   stopPlayback();
-  const views={today,lessons:library,grammar,review,progress,practice,account:accountPanel};
+  const views={today,lessons:library,grammar,vocabulary,placement,listening,immersion,advanced,review,progress,practice,account:accountPanel};
   app.classList.toggle("home",page==="today");
-  app.innerHTML=views[page]();
+  app.innerHTML=(!accountReady&&["grammar","advanced","listening","immersion","vocabulary","placement"].includes(page))?intro("Loading progress","Please wait or retry your account connection.")+btn("go","Account","account"):views[page]();
   if(app.querySelector("#french-voice"))refreshVoices();
   document.querySelectorAll("header button[data-page]").forEach(button=>{
     if(button.dataset.page===page)button.setAttribute("aria-current","page");
@@ -505,6 +761,10 @@ function go(destination){session=null;grammarIndex=null;grammarResults=null;page
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
   if(!button)return;
+  if(button.id==="vocab-next"){render();(document.querySelector("#vocab-answer")||app).focus();return;}
+  if(button.id==="speech-start"){startRecognition();return;}
+  if(button.id==="speech-stop"){cancelRecognition();document.querySelector("#listen-feedback").textContent="Microphone stopped.";return;}
+  if(button.id==="listen-next"){listeningIndex=(listeningIndex+1)%listeningPhrases.length;render();(document.querySelector("#dictation-answer")||document.querySelector("#speech-start")||app).focus();return;}
   const {page:destination,action,value,audio}=button.dataset;
   if(destination)go(destination);
   if(audio){
@@ -514,6 +774,10 @@ document.addEventListener("click",event=>{
     return;
   }
   if(action==="go")go(value);
+  if(action==="scene"){activeScene=scenarios.find(s=>s.id===value)||null;sceneNode=0;sceneFeedback="";sceneDone=false;sceneAttempts=0;sceneCorrect=0;go("immersion");return;}
+  if(action==="scene-exit"){activeScene=null;go("immersion");return;}
+  if(action==="scene-choice"&&page==="immersion"&&activeScene&&!sceneDone){const result=respond(activeScene,sceneNode,Number(value));sceneAttempts++;sceneCorrect+=Number(result.correct);sceneFeedback=(result.correct?"Correct. ":"Try again. ")+result.feedback;sceneDone=result.complete;if(sceneDone)saveExtended("results","immersion."+activeScene.id,{score:Math.round(100*sceneCorrect/sceneAttempts)});if(!sceneDone)sceneNode=result.next;render();return;}
+  if(action==="adaptive-review"){const [t,v]=value.split(".");if(tenses.includes(t)&&verbs.includes(v)){selectedTense=t;selectedVerb=v;go("grammar");}return;}
   if(button.dataset.account){void accountAction(button.dataset.account);return;}
   if(action==="grammar"){page="grammar";grammarIndex=Number(value);grammarResults=null;render(true);}
   if(action==="daily")start(daily().id,false);
@@ -524,8 +788,14 @@ document.addEventListener("click",event=>{
   else{session.index++;session.result=null;}
   render(true);
 });
+app.addEventListener("change",event=>{if(event.target.id==="advanced-unit"){advancedIndex=Number(event.target.value);render();}else if(event.target.id==="listen-mode"){listeningMode=event.target.value;render();}else if(event.target.id==="tense-choice"){selectedTense=event.target.value;render();}else if(event.target.id==="verb-choice"){selectedVerb=event.target.value;render();}});
 app.addEventListener("submit",event=>{
   event.preventDefault();
+  if(event.target.dataset.form==="placement"){const form=new FormData(event.target);const answers=placementQuestions.map(q=>form.has("placement-"+q.id)?Number(form.get("placement-"+q.id)):-1);const r=assessPlacement(answers);saveExtended("results","placement.diagnostic",{score:["A1","A2","B1","B2"].indexOf(r.recommendation)*25+25});const out=document.querySelector("#placement-result");out.innerHTML="<h3>Suggested study level: "+r.recommendation+"</h3><p>"+Object.entries(r.skills).map(([k,v])=>k+": "+v.correct+"/"+v.total).join(" · ")+"</p><p>"+Object.entries(r.levels).map(([k,v])=>k+": "+v.correct+"/"+v.total).join(" · ")+"</p><p>Your recommendation sets your starting pathway without marking earlier lessons as completed.</p>"+btn("go","Browse lessons","lessons")+btn("go","Advanced practice","advanced","ghost");return;}
+  if(event.target.dataset.form==="vocabulary"){if(event.target.dataset.graded||!accountReady||accountBusy)return;const word=deck.find(w=>w.id===event.target.dataset.word);if(!word)return;event.target.dataset.graded="true";const ok=gradeWord(word,vocabDirection,new FormData(event.target).get("answer"));const state=attemptWord(cleanExtended(data.extended).vocabulary,word.id,ok);data.extended=mergeExtended(data.extended,{vocabulary:state});persist();document.querySelector("#vocab-feedback").textContent=(ok?"Correct. ":"Review: ")+word.fr+" — "+word.en;event.target.querySelector("button").disabled=true;document.querySelector("#vocab-next").hidden=false;return;}
+  if(event.target.dataset.form==="advanced-reading"){const u=advancedUnits[advancedIndex];const r=assessReading(u,Number(new FormData(event.target).get("choice")));saveExtended("results","reading."+u.id,{score:r.correct?100:0});document.querySelector("#advanced-feedback").textContent=(r.correct?"Correct. ":"Try again. ")+r.feedback;return;}
+  if(event.target.dataset.form==="dictation"){const p=listeningPhrases[listeningIndex];const score=transcriptMatch(p.fr,new FormData(event.target).get("answer"));saveExtended("results","listening."+p.id+"-dictation",{score:score.similarity});document.querySelector("#listen-feedback").textContent="Word match: "+score.similarity+"%. Expected: "+p.fr;return;}
+  if(event.target.dataset.form==="conjugation"){if(event.target.dataset.graded==="true")return;event.target.dataset.graded="true";const questions=conjugationExercises(selectedVerb,selectedTense);new FormData(event.target).getAll("answer").forEach((v,i)=>{const correct=gradeGrammar(v,questions[i].answers);grammarMastery=recordAttempt(grammarMastery,questions[i].id,correct);event.target.querySelector(`[data-feedback="${i}"]`).textContent=correct?"Correct":questions[i].explanation;});data.extended=mergeExtended(data.extended,{grammar:grammarMastery});persist();const saved=accountUser||storageAvailable;notice.textContent=saved?(accountUser?"Grammar progress queued for sync":"Grammar progress saved"):"Progress could not be saved";event.target.querySelector("button[type=submit],button:not([type])").disabled=true;return;}
   if(event.target.dataset.form==="grammar"){checkGrammar(event.target);return;}
   if(!session||session.result)return;
   const input=event.target.elements.answer;

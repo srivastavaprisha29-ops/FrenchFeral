@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {dailyPlan} from "../curriculum/daily-plan.mjs";import {recordAttempt} from "../curriculum/mastery.mjs";
+const lessons=[{id:0,level:1,title:"Cafe"},{id:1,level:2,title:"Campus"}];
+test("prioritizes weak recall and groups due forms",()=>{let mastery=recordAttempt({},"present.parler.0",false,0);mastery=recordAttempt(mastery,"present.parler.1",false,0);const p=dailyPlan({lessons,level:1,weakIds:[0,1],mastery,dailyId:0,now:0});assert.deepEqual(p.tasks.map(t=>t.kind),["review","grammar","lesson"]);assert.equal(p.tasks[1].due,2);assert.equal(p.minutes,13);});
+test("new learner gets starter grammar and completed lesson omitted",()=>{const p=dailyPlan({lessons,level:1,dailyId:0,dailyComplete:true,now:0});assert.equal(p.tasks.length,1);assert.equal(p.tasks[0].id,"present.être.0");});

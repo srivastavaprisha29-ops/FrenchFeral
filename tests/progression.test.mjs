@@ -1,0 +1,9 @@
+import test from "node:test";import assert from "node:assert/strict";import {pathway} from "../curriculum/progression.mjs";import {lessons} from "../curriculum/content.mjs";import {cleanExtended} from "../curriculum/persistence.mjs";
+test("placement does not fabricate completed lessons",()=>{const data={mastery:{},extended:cleanExtended({results:{"placement.diagnostic":{score:75,last:1}}})};const p=pathway(data);assert.equal(p.active,3);assert.equal(p.earned,1);assert.equal(p.levels[0].passed,0);});
+test("80 percent checkpoint policy",()=>{const ids=lessons.filter(l=>l.level===1).map(l=>l.id);const mastery=Object.fromEntries(ids.slice(0,7).map(id=>[id,2]));assert.equal(pathway({mastery}).earned,1);mastery[ids[7]]=2;assert.equal(pathway({mastery}).earned,2);assert.equal(pathway({mastery}).b2PracticeComplete,false);});
+
+test("all earned level boundaries require contiguous completion",()=>{const mastery={};for(const n of [1,2,3]){const ids=lessons.filter(l=>l.level===n).map(l=>l.id);const required=Math.ceil(ids.length*.8);for(const id of ids.slice(0,required-1))mastery[id]=2;assert.equal(pathway({mastery}).earned,n);mastery[ids[required-1]]=2;assert.equal(pathway({mastery}).earned,n+1);}});
+test("later checkpoints cannot skip earned lower levels",()=>{const mastery=Object.fromEntries(lessons.filter(l=>l.level>1).map(l=>[l.id,2]));assert.equal(pathway({mastery}).earned,1);});
+test("invalid placement scores do not unlock levels",()=>{for(const score of [0,24,26,99,101])assert.equal(pathway({extended:{results:{"placement.diagnostic":{score,last:1}}}}).active,1);});
+
+test("original checkpoint access remains available without claiming expanded mastery",()=>{const mastery={0:2,1:2,2:2,4:2,5:2,6:2};const p=pathway({mastery});assert.equal(p.active,3);assert.equal(p.legacyAccess,3);assert.equal(p.earned,1);assert.equal(p.levels[0].passed,3);assert.equal(p.b2PracticeComplete,false);});

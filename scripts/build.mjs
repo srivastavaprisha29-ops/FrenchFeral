@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const sources = ["index.html","account.js","cafe.webp","campus.webp","library.webp","metro.webp","paper.webp","paris-collage.webp"];
+const sources = ["index.html","account.js","curriculum/content.mjs","curriculum/engine.mjs","curriculum/grammar.mjs","curriculum/mastery.mjs","curriculum/dashboard.mjs","curriculum/daily-plan.mjs","curriculum/listening.mjs","curriculum/immersion.mjs","curriculum/advanced.mjs","curriculum/persistence.mjs","curriculum/vocabulary.mjs","curriculum/placement.mjs","curriculum/progression.mjs","cafe.webp","campus.webp","library.webp","metro.webp","paper.webp","paris-collage.webp"];
 const assets = Object.fromEntries(await Promise.all(sources.map(async name => {
   const file = await readFile(new URL(name,root));
   return ["/"+name,file.toString("base64")];
@@ -9,4 +9,5 @@ const assets = Object.fromEntries(await Promise.all(sources.map(async name => {
 const dist = new URL("dist/server/",root);
 await mkdir(dist,{recursive:true});
 const worker = await readFile(new URL("worker/index.mjs",root),"utf8");
-await writeFile(new URL("index.js",dist),"const assets = "+JSON.stringify(assets)+";\n"+worker);
+const persistence=(await readFile(new URL("curriculum/persistence.mjs",root),"utf8")).replaceAll("export function ","function ");
+await writeFile(new URL("index.js",dist),"const assets = "+JSON.stringify(assets)+";\n"+persistence+"\n"+worker);

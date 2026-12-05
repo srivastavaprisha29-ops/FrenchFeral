@@ -94,7 +94,7 @@ import { verbs, tenses, conjugationExercises, gradeGrammar } from "./curriculum/
 import { exerciseBank, evaluateAnswer } from "./curriculum/engine.mjs";
 let accountUser = null;
 let remoteProgress = null;
-const hostedAccounts = location.protocol==="https:";
+const hostedAccounts = location.protocol==="https:" && !location.hostname.endsWith(".github.io") && !document.querySelector('meta[name="frenchferal-static"]');
 let accountReady = !hostedAccounts;
 let accountMessage = "";
 let syncJob = null;
@@ -294,7 +294,7 @@ function queueProgress(){
 function accountPanel(){
   const status=accountMessage ? '<p role="status" class="feedback">'+escaped(accountMessage)+'</p>' : "";
   const button=(action,label)=>'<button class="button" type="button" data-account="'+action+'"'+(accountBusy?' disabled':'')+'>'+label+'</button>';
-  if(!hostedAccounts)return intro("Account","Guest practice is available here. Visit the hosted FrenchFeral Site to sign in.");
+  if(!hostedAccounts)return intro("Account","Guest practice is available here. Progress stays in this browser. Account synchronization is not available on this static edition.");
   if(!accountReady)return intro("Account","Checking your connection…")+status+button("retry","Retry connection");
   if(!accountUser)return intro("Account","Keep practicing as a guest, or sign in to sync your dashboard across devices.")+status+
     '<a class="button" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Daccount" target="_top">Continue with ChatGPT</a>';

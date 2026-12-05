@@ -41,3 +41,11 @@ test("unconfigured independent deployment remains guest accessible",async()=>{
  assert.equal((await worker.fetch(new Request(origin+"/api/auth/login"),env)).status,503);
  assert.equal((await worker.fetch(new Request(origin+"/api/progress"),env)).status,401);
 });
+
+test("production origin ignores legacy identity even if mistakenly enabled",async()=>{
+ const headers={"oai-authenticated-user-email":"victim@example.test","oai-authenticated-user-id":"victim"};
+ const env={TRUST_CHATGPT_IDENTITY:"true"};
+ const session=await worker.fetch(new Request(origin+"/api/session",{headers}),env);
+ assert.deepEqual(await session.json(),{user:null,authAvailable:false});
+ assert.equal((await worker.fetch(new Request(origin+"/api/progress",{headers}),env)).status,401);
+});

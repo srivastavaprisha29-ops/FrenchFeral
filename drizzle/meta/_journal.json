@@ -15,6 +15,13 @@
       "when": 1794950400001,
       "tag": "0001_extended_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1794950400002,
+      "tag": "0002_oauth_sessions",
+      "breakpoints": true
     }
   ]
 }

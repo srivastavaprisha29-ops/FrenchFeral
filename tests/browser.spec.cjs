@@ -336,3 +336,21 @@ for(const mode of ["unsupported","constructor","denied","success","cancel"])test
  if(mode==="success")await expect(page.locator("#listen-feedback")).toContainText("Word match: 100%");
  if(mode==="cancel"){await nav("Vocabulary");expect(await page.evaluate(()=>window.speechAborts)).toBe(1);}
 });
+
+test("packaged worker CSP permits application and blocks injected inline scripts",async({page,context})=>{
+ const {execFileSync}=require("node:child_process");
+ const {readFileSync}=require("node:fs");
+ execFileSync(process.execPath,["scripts/build.mjs"]);
+ const source=readFileSync("dist/server/index.js","utf8");
+ const worker=(await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"))).default;
+ await context.route("https://csp.frenchferal.test/**",async route=>{
+ const response=await worker.fetch(new Request(route.request().url()),{});
+ await route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+ });
+ const response=await page.goto("https://csp.frenchferal.test/");
+ expect(response.headers()["content-security-policy"]).toContain("sha256-");
+ await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Vocabulary",exact:true}).click();
+ await expect(page.locator('form[data-form="vocabulary"]')).toBeVisible();
+ await page.evaluate(()=>{const script=document.createElement("script");script.textContent="window.injectedScriptExecuted=true";document.body.append(script);});
+ expect(await page.evaluate(()=>window.injectedScriptExecuted)).toBeUndefined();
+});

@@ -94,7 +94,7 @@ import { verbs, tenses, conjugationExercises, gradeGrammar } from "./curriculum/
 import { exerciseBank, evaluateAnswer } from "./curriculum/engine.mjs";
 let accountUser = null;
 let remoteProgress = null;
-const hostedAccounts = location.protocol==="https:" && !location.hostname.endsWith(".github.io") && !document.querySelector('meta[name="frenchferal-static"]');
+const hostedAccounts = location.protocol==="https:" && !location.hostname.endsWith(".github.io") && !location.hostname.endsWith(".workers.dev") && !document.querySelector('meta[name="frenchferal-static"]');
 let accountReady = !hostedAccounts;
 let accountMessage = "";
 let syncJob = null;

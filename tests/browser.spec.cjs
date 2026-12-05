@@ -354,3 +354,39 @@ test("packaged worker CSP permits application and blocks injected inline scripts
  await page.evaluate(()=>{const script=document.createElement("script");script.textContent="window.injectedScriptExecuted=true";document.body.append(script);});
  expect(await page.evaluate(()=>window.injectedScriptExecuted)).toBeUndefined();
 });
+
+test("signed-in deletion clears learner content and permits fresh practice",async({page})=>{
+ const origin="https://frenchferal.test";
+ let row={revision:1,generation:"before-delete",imported_guest:true,progress:{version:2,total:3,passed:2,extended:{drafts:{email:{text:"Private draft",last:1}}}}};
+ await page.route(origin+"/**",async route=>{
+ const req=route.request(),path=new URL(req.url()).pathname;
+ if(path==="/api/session")return route.fulfill({json:{user:{id:"delete-learner"}}});
+ if(path==="/api/progress"){
+ if(req.method()==="GET")return route.fulfill({json:row});
+ const body=req.postDataJSON();
+ if(body.revision!==row.revision||body.generation!==row.generation)return route.fulfill({status:409,json:{}});
+ if(req.method()==="DELETE")row={revision:row.revision+1,generation:"after-delete",imported_guest:false,progress:null};
+ else row={...row,revision:row.revision+1,progress:{...body.progress,syncOperations:[body.operation]}};
+ return route.fulfill({json:row});
+ }
+ return route.fulfill({response:await route.fetch({url:"http://127.0.0.1:8765"+path})});
+ });
+ const nav=name=>page.getByRole("navigation").getByRole("button",{name,exact:true}).click();
+ await page.goto(origin+"/");await nav("Account");
+ const del=page.getByRole("button",{name:"Delete synced data"});
+ await expect(del).toBeVisible();
+ page.once("dialog",d=>d.accept());
+ await del.click();
+ await expect.poll(()=>row.progress).toBeNull();
+ await expect(page.locator("#app")).toContainText("Synced data deleted.");
+ await page.reload();await nav("Vocabulary");
+ const form=page.locator('form[data-form="vocabulary"]');
+ await expect(form).toBeVisible();
+ const id=await form.getAttribute("data-word");
+ const word=await page.evaluate(async id=>(await import("/curriculum/vocabulary.mjs")).deck.find(w=>w.id===id),id);
+ await page.locator("#vocab-answer").fill(word.fr);
+ await page.getByRole("button",{name:"Check word"}).click();
+ await expect.poll(()=>row.progress?.extended?.vocabulary?.[id]?.attempts).toBe(1);
+ expect(row.generation).toBe("after-delete");
+ expect(row.progress.extended?.drafts?.email).toBeUndefined();
+});

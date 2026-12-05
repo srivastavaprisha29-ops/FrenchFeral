@@ -7,7 +7,7 @@ const source=readFileSync(new URL("../curriculum/persistence.mjs",import.meta.ur
 const worker=(await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"))).default;
 test("account isolation, stale writes, reset and deletion",async()=>{
  const db=new DatabaseSync(":memory:");db.exec(schema);
- const env={DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
+ const env={TRUST_CHATGPT_IDENTITY:"true",DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
  const call=(user,method="GET",body,learner=user)=>worker.fetch(new Request("https://example.test/api/progress",{method,headers:{...(user?{"oai-authenticated-user-email":user+"@example.test","oai-authenticated-user-id":user}:{}),Origin:"https://example.test","X-Learner":learner||"","Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}),env);
  try{
  assert.equal((await call(null)).status,401);
@@ -27,7 +27,7 @@ test("account isolation, stale writes, reset and deletion",async()=>{
 import {mergeExtendedDelta} from "../curriculum/persistence.mjs";
 test("two clients resolve revision conflict without losing vocabulary attempts",async()=>{
  const db=new DatabaseSync(":memory:");db.exec(schema);
- const env={DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
+ const env={TRUST_CHATGPT_IDENTITY:"true",DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
  const call=(method="GET",body)=>worker.fetch(new Request("https://example.test/api/progress",{method,headers:{"oai-authenticated-user-email":"a@example.test","oai-authenticated-user-id":"a",Origin:"https://example.test","X-Learner":"a","Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}),env);
  const entry=(attempts,correct,last)=>({attempts,correct,last,streak:correct?1:0,due:last});
  try{
@@ -53,7 +53,7 @@ test("two clients resolve revision conflict without losing vocabulary attempts",
 
 test("operation receipt survives intervening writes and is isolated by account",async()=>{
  const db=new DatabaseSync(":memory:");db.exec(schema);
- const env={DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
+ const env={TRUST_CHATGPT_IDENTITY:"true",DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
  const call=(user,body)=>worker.fetch(new Request("https://example.test/api/progress",{method:body?"PUT":"GET",headers:{"oai-authenticated-user-email":user+"@example.test","oai-authenticated-user-id":user,Origin:"https://example.test","X-Learner":user,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}),env);
  try{
  const operation=crypto.randomUUID();
@@ -69,7 +69,7 @@ test("operation receipt survives intervening writes and is isolated by account",
 });
 
 test("API security headers and malformed request boundaries",async()=>{
- const env={DB:{prepare(){throw Error("Rejected requests must not access database");}}};
+ const env={TRUST_CHATGPT_IDENTITY:"true",DB:{prepare(){throw Error("Rejected requests must not access database");}}};
  const call=(body,headers={})=>worker.fetch(new Request("https://example.test/api/progress",{method:"PUT",headers:{"oai-authenticated-user-email":"a@example.test","oai-authenticated-user-id":"a",Origin:"https://example.test","X-Learner":"a","Content-Type":"application/json",...headers},body}),env);
  const valid=JSON.stringify({revision:0,generation:"",progress:{}});
  for(const [body,headers,status] of [[valid,{Origin:"https://other.test"},403],[valid,{"Content-Type":"application/json-malicious"},415],["{",{},400],[JSON.stringify({revision:-1,generation:""}),{},400],[JSON.stringify({revision:0,generation:"",draft:"é".repeat(140000)}),{},413]]){
@@ -83,7 +83,7 @@ test("API security headers and malformed request boundaries",async()=>{
 
 test("deletion invalidates initial and later writes while allowing fresh progress",async()=>{
  const db=new DatabaseSync(":memory:");db.exec(schema);
- const env={DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
+ const env={TRUST_CHATGPT_IDENTITY:"true",DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
  const call=(method,body)=>worker.fetch(new Request("https://example.test/api/progress",{method,headers:{"oai-authenticated-user-email":"a@example.test","oai-authenticated-user-id":"a",Origin:"https://example.test","X-Learner":"a","Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}),env);
  try{
  const initial={revision:0,generation:"",operation:crypto.randomUUID(),progress:{total:1,extended:{drafts:{email:{text:"private",last:1}}}}};
@@ -97,4 +97,13 @@ test("deletion invalidates initial and later writes while allowing fresh progres
  const fresh=await call("PUT",{revision:deleted.revision,generation:deleted.generation,progress:{total:1}});
  assert.equal(fresh.status,200);assert.equal((await fresh.json()).progress.total,1);
  }finally{db.close();}
+});
+
+test("independent Worker rejects forged hosting identity headers",async()=>{
+ const headers={"oai-authenticated-user-email":"victim@example.test","oai-authenticated-user-id":"victim"};
+ const env={DB:{prepare(){throw Error("Unauthenticated request accessed DB");}}};
+ const session=await worker.fetch(new Request("https://example.test/api/session",{headers}),env);
+ assert.deepEqual(await session.json(),{user:null});
+ const progress=await worker.fetch(new Request("https://example.test/api/progress",{headers}),env);
+ assert.equal(progress.status,401);
 });

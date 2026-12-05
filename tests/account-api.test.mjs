@@ -80,3 +80,21 @@ test("API security headers and malformed request boundaries",async()=>{
  assert.match(response.headers.get("Content-Security-Policy"),/frame-ancestors 'none'/);
  }
 });
+
+test("deletion invalidates initial and later writes while allowing fresh progress",async()=>{
+ const db=new DatabaseSync(":memory:");db.exec(schema);
+ const env={DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
+ const call=(method,body)=>worker.fetch(new Request("https://example.test/api/progress",{method,headers:{"oai-authenticated-user-email":"a@example.test","oai-authenticated-user-id":"a",Origin:"https://example.test","X-Learner":"a","Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})}),env);
+ try{
+ const initial={revision:0,generation:"",operation:crypto.randomUUID(),progress:{total:1,extended:{drafts:{email:{text:"private",last:1}}}}};
+ const row=await (await call("PUT",initial)).json();
+ const later={revision:row.revision,generation:row.generation,progress:{total:2}};
+ const deleted=await (await call("DELETE",later)).json();
+ assert.equal(deleted.progress,null);assert.notEqual(deleted.generation,row.generation);
+ assert.equal(db.prepare("SELECT progress FROM learner_progress").get().progress,"null");
+ assert.equal((await call("PUT",initial)).status,409);
+ assert.equal((await call("PUT",later)).status,409);
+ const fresh=await call("PUT",{revision:deleted.revision,generation:deleted.generation,progress:{total:1}});
+ assert.equal(fresh.status,200);assert.equal((await fresh.json()).progress.total,1);
+ }finally{db.close();}
+});

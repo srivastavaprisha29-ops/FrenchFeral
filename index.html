@@ -294,7 +294,7 @@ function queueProgress(){
 }
 
 function emailAuthPanel(){
- return '<section class="card section"><h3>Email account</h3><form data-form="email-auth"><label for="email-action">Account action</label><select id="email-action" name="action"><option value="login">Sign in</option><option value="register">Create account</option><option value="verify">Verify email</option><option value="forgot">Request recovery or verification code</option><option value="reset">Reset password</option></select><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required maxlength="254"><label for="auth-password">Password (for sign in, registration or reset)</label><input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="256"><label for="auth-token">One-time code (for verification or reset)</label><input id="auth-token" name="token" autocomplete="one-time-code" maxlength="64"><p class="muted">New passwords require at least 15 characters. Verification and recovery codes arrive by email.</p><button class="button" type="submit">Continue</button><p role="status" id="email-auth-status"></p></form></section>';
+ return '<section class="card section"><h3>Email account</h3><form data-form="email-auth"><label for="email-action">Account action</label><select id="email-action" name="action"><option value="login">Sign in</option><option value="register">Create account</option><option value="verify">Verify email</option><option value="forgot">Request recovery or verification code</option><option value="reset">Reset password</option></select><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required maxlength="254"><label for="auth-password">Password (for sign in, registration, verification or reset)</label><input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="256"><label for="auth-token">One-time code (for verification or reset)</label><input id="auth-token" name="token" autocomplete="one-time-code" maxlength="64"><p class="muted">New passwords require at least 15 characters. After registration, select Verify email, enter the emailed code and choose your own password. Recovery codes arrive by email.</p><button class="button" type="submit">Continue</button><p role="status" id="email-auth-status"></p></form></section>';
 }
 async function submitEmailAuth(form){
  const fields=new FormData(form),action=fields.get("action"),out=form.querySelector("#email-auth-status"),button=form.querySelector("button");
@@ -304,6 +304,7 @@ async function submitEmailAuth(form){
  const response=await fetch("/api/auth/email/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:fields.get("email"),password:fields.get("password"),token:fields.get("token")})});
  const result=await response.json();
  form.elements.password.value="";form.elements.token.value="";
+ if(response.ok&&action==="register")form.elements.action.value="verify";
  if(!response.ok){out.textContent=result.error||"Unable to complete request.";return;}
  if(action==="login"){location.assign("/?view=account");return;}
  out.textContent=result.message||(action==="verify"?"Email verified. You can now sign in.":"Password updated. You can now sign in.");

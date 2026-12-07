@@ -42,7 +42,7 @@ async function emailAuthRoute(request,env,url){
    const fresh=await hashPassword(body.password);
    await db.batch([db.prepare("UPDATE email_credentials SET verified=1,password_hash=?,salt=? WHERE email=? AND verified=0").bind(fresh.password_hash,fresh.salt,email),db.prepare("DELETE FROM email_auth_tokens WHERE email=? AND purpose=\'verify\'").bind(email)]);
   }
-  else await db.batch([db.prepare("UPDATE email_credentials SET password_hash=?,salt=? WHERE email=?").bind(credentials.password_hash,credentials.salt,email),db.prepare("DELETE FROM auth_sessions WHERE user_id=?").bind(record.user_id),db.prepare("DELETE FROM email_auth_tokens WHERE email=?").bind(email)]);
+  else await db.batch([db.prepare("UPDATE email_credentials SET password_hash=?,salt=? WHERE email=?").bind(credentials.password_hash,credentials.salt,email),db.prepare("DELETE FROM auth_sessions WHERE user_id=? OR user_id=?").bind(record.user_id,env.AUTH_LINKING_ENABLED==="true"?await canonicalIdentity(db,"email",record.user_id.slice(6)):record.user_id),db.prepare("DELETE FROM email_auth_tokens WHERE email=?").bind(email)]);
   return json({ok:true});
  }
  const dummy={salt:"00000000000000000000000000000000",password_hash:"pbkdf2-sha256:600000:"+"0".repeat(64)};

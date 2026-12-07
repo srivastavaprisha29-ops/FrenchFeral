@@ -1,4 +1,14 @@
-const apiHeaders = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
+const securityHeaders={"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","Permissions-Policy":"camera=(), geolocation=(), microphone=(self)","Content-Security-Policy":"frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"};
+let scriptHashPromise;
+async function pageSecurityHeaders(){
+ const html=new TextDecoder().decode(Uint8Array.from(atob(assets["/index.html"]),c=>c.charCodeAt(0)));
+ const script=html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+ if(script===undefined)throw Error("Missing frontend module");
+ scriptHashPromise??=crypto.subtle.digest("SHA-256",new TextEncoder().encode(script.replace(/\r\n?/g,"\n"))).then(bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))));
+ const hash=await scriptHashPromise;
+ return {...securityHeaders,"Content-Security-Policy":securityHeaders["Content-Security-Policy"]+"; default-src 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; media-src 'self'"};
+}
+const apiHeaders = {...securityHeaders,"Cache-Control":"private, no-store"};
 const blankRow = {revision:0,generation:"",imported_guest:false,progress:null};
 const readSql = "SELECT revision,generation,imported_guest,progress FROM learner_progress WHERE user_id = ?";
 const json = (body,status=200) => Response.json(body,{status,headers:apiHeaders});
@@ -8,14 +18,15 @@ function sanitizeProgress(raw){
   const date = value => typeof value==="string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
   const total = count(raw?.total);
   const result = {version:2,total,passed:Math.min(total,count(raw?.passed)),mastery:{},items:{},daily:null,lastDay:date(raw?.lastDay)?raw.lastDay:null,streak:count(raw?.streak)};
-  for(let id=0;id<12;id++){
+  for(let id=0;id<30;id++){
     if([1,2].includes(raw?.mastery?.[id]))result.mastery[id]=raw.mastery[id];
     if(typeof raw?.items?.[id]?.weak==="boolean")result.items[id]={weak:raw.items[id].weak};
   }
   const daily=raw?.daily;
-  if(Number.isInteger(daily?.id) && daily.id>=0 && daily.id<12 && date(daily.day)){
+  if(Number.isInteger(daily?.id) && daily.id>=0 && daily.id<30 && date(daily.day)){
     result.daily={id:daily.id,day:daily.day,complete:daily.complete===true};
   }
+  result.extended=cleanExtended(raw?.extended);
   return result;
 }
 
@@ -31,23 +42,30 @@ async function progress(request,db,userId,url){
   if(request.headers.get("Origin")!==url.origin || request.headers.get("X-Learner")!==userId){
     return json({error:"This request does not match the signed-in learner."},403);
   }
-  if(!request.headers.get("Content-Type")?.startsWith("application/json"))return json({error:"Expected JSON."},415);
-  const input=await request.text();
-  if(input.length>8192)return json({error:"Progress payload is too large."},413);
+  if(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")return json({error:"Expected JSON."},415);
+  const reader=request.body?.getReader();
+  const decoder=new TextDecoder();
+  let input="",size=0;
+  if(reader){try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>262144){await reader.cancel();return json({error:"Progress payload is too large."},413);}input+=decoder.decode(value,{stream:true});}input+=decoder.decode();}finally{reader.releaseLock();}}
   let body;
   try{body=JSON.parse(input);}catch{return json({error:"Invalid JSON."},400);}
   if(!Number.isSafeInteger(body?.revision) || body.revision<0 || typeof body.generation!=="string")return json({error:"Invalid progress version."},400);
   const current=await readProgress(db,userId);
+  const operation=body.operation;
+  if(operation!==undefined && (request.method!=="PUT" || body.reset===true || typeof operation!=="string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operation)))return json({error:"Invalid operation identifier."},400);
+  if(operation && current.progress?.syncOperations?.includes(operation))return json({...current,replayed:true});
   if(body.revision!==current.revision || body.generation!==current.generation)return json({error:"Progress changed on another device."},409);
   if(request.method==="DELETE"){
     if(!current.revision)return json(blankRow);
-    const deletion=await db.prepare("DELETE FROM learner_progress WHERE user_id=? AND revision=? AND generation=?")
-      .bind(userId,current.revision,current.generation).run();
-    return deletion.meta.changes===1?json(blankRow):json({error:"Progress changed on another device."},409);
+    const deleted={revision:current.revision+1,generation:crypto.randomUUID(),imported_guest:false,progress:null};
+    const deletion=await db.prepare("UPDATE learner_progress SET revision=?,generation=?,imported_guest=0,progress=? WHERE user_id=? AND revision=? AND generation=?")
+      .bind(deleted.revision,deleted.generation,"null",userId,current.revision,current.generation).run();
+    return deletion.meta.changes===1?json(deleted):json({error:"Progress changed on another device."},409);
   }
   const generation = !current.revision || body.reset===true ? crypto.randomUUID() : current.generation;
   const imported = current.imported_guest || body.imported_guest===true;
   const data = sanitizeProgress(body.reset===true?null:body.progress);
+  if(body.reset!==true){data.syncOperations=[...(current.progress?.syncOperations||[]).filter(x=>typeof x==="string").slice(-127),...(operation?[operation]:[])];}
   const next = {revision:current.revision+1,generation,imported_guest:imported,progress:data};
   const values = [next.revision,generation,Number(imported),JSON.stringify(data)];
   const write = current.revision
@@ -57,21 +75,73 @@ async function progress(request,db,userId,url){
   return result.meta.changes===1?json(next):json({error:"Progress changed on another device."},409);
 }
 
+const authOrigin="https://frenchferal.srivastavaprisha29.workers.dev";
+const authEnabled=(env,url)=>Boolean(env.DB&&env.GITHUB_CLIENT_ID&&env.GITHUB_CLIENT_SECRET&&url.origin===authOrigin);
+const randomToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+async function tokenHash(s){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");}
+function authCookie(request,name){return (request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="))?.slice(name.length+1)||"";}
+const validToken=s=>/^[a-f0-9]{64}$/.test(s);
+const cookie=(name,value,age)=>name+"="+value+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+age;
+function authRedirect(location,cookies=[]){const headers=new Headers({...apiHeaders,Location:location});for(const c of cookies)headers.append("Set-Cookie",c);return new Response(null,{status:303,headers});}
+async function independentIdentity(request,env,url){
+ if(!authEnabled(env,url))return null;
+ const token=authCookie(request,"__Host-ff_session");if(!validToken(token))return null;
+ const row=await env.DB.prepare("SELECT user_id FROM auth_sessions WHERE token_hash=? AND expires>?").bind(await tokenHash(token),Date.now()).first();
+ return row?.user_id||null;
+}
+async function oauthRoute(request,env,url){
+ if(!authEnabled(env,url))return json({error:"Sign-in is not configured."},503);
+ const db=env.DB,now=Date.now(),callback=authOrigin+"/api/auth/callback";
+ if(url.pathname==="/api/auth/login"&&request.method==="GET"){
+  const state=randomToken(),verifier=randomToken();
+  const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+  await db.prepare("DELETE FROM oauth_states WHERE expires<=?").bind(now).run();
+  await db.prepare("INSERT INTO oauth_states(state_hash,verifier,expires) VALUES(?,?,?)").bind(await tokenHash(state),verifier,now+600000).run();
+  const target=new URL("https://github.com/login/oauth/authorize");target.search=new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,redirect_uri:callback,state,code_challenge:challenge,code_challenge_method:"S256"}).toString();
+  return authRedirect(target.href,[cookie("__Host-ff_state",state,600)]);
+ }
+ if(url.pathname==="/api/auth/callback"&&request.method==="GET"){
+  const state=url.searchParams.get("state")||"",code=url.searchParams.get("code")||"";
+  if(!validToken(state)||state!==authCookie(request,"__Host-ff_state")||!code||code.length>1024)return json({error:"Invalid authorization response."},400);
+  const row=await db.prepare("DELETE FROM oauth_states WHERE state_hash=? AND expires>? RETURNING verifier").bind(await tokenHash(state),now).first();
+  if(!row)return json({error:"Authorization expired or already used."},400);
+  const exchange=await fetch("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:callback,code_verifier:row.verifier})});
+  const result=await exchange.json();if(!exchange.ok||typeof result.access_token!=="string")return json({error:"Sign-in failed."},502);
+  const profile=await fetch("https://api.github.com/user",{headers:{Authorization:"Bearer "+result.access_token,Accept:"application/vnd.github+json","User-Agent":"FrenchFeral"}});
+  const user=await profile.json();if(!profile.ok||!Number.isSafeInteger(user.id)||user.id<=0)return json({error:"Sign-in failed."},502);
+  const token=randomToken(),old=authCookie(request,"__Host-ff_session");
+  if(validToken(old))await db.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await tokenHash(old)).run();
+  await db.prepare("DELETE FROM auth_sessions WHERE expires<=?").bind(now).run();
+  await db.prepare("INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)").bind(await tokenHash(token),"github:"+user.id,now+604800000).run();
+  return authRedirect("/?view=account",[cookie("__Host-ff_state","",0),cookie("__Host-ff_session",token,604800)]);
+ }
+ if(url.pathname==="/api/auth/logout"&&request.method==="POST"){
+  if(request.headers.get("Origin")!==authOrigin)return json({error:"Invalid origin."},403);
+  const token=authCookie(request,"__Host-ff_session");if(validToken(token))await db.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await tokenHash(token)).run();
+  return new Response(JSON.stringify({ok:true}),{headers:{...apiHeaders,"Content-Type":"application/json","Set-Cookie":cookie("__Host-ff_session","",0)}});
+ }
+ return json({error:"Not found."},404);
+}
+
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
-    const identity=request.headers.get("oai-authenticated-user-email") && request.headers.get("oai-authenticated-user-id");
-    if(url.pathname==="/api/session")return request.method==="GET"?json({user:identity?{id:identity}:null}):json({error:"Method not allowed."},405);
+    if(url.pathname.startsWith("/api/auth/")){try{return await oauthRoute(request,env,url);}catch{return json({error:"Sign-in temporarily unavailable."},503);}}
+    let identity=null;
+    if(url.pathname==="/api/session"||url.pathname==="/api/progress"){
+      try{identity=url.origin!==authOrigin && env.TRUST_CHATGPT_IDENTITY==="true" ? (request.headers.get("oai-authenticated-user-email") && request.headers.get("oai-authenticated-user-id")) : await independentIdentity(request,env,url);}catch{return json({error:"Session temporarily unavailable."},503);}
+    }
+    if(url.pathname==="/api/session")return request.method==="GET"?json({user:identity?{id:identity}:null,...(url.origin===authOrigin?{authAvailable:authEnabled(env,url)}:{})}):json({error:"Method not allowed."},405);
     if(url.pathname==="/api/progress"){
       try{return await progress(request,env.DB,identity,url);}
       catch{return json({error:"Progress storage is temporarily unavailable."},503);}
     }
     const pathname=url.pathname==="/"?"/index.html":url.pathname;
     const entry=Object.hasOwn(assets,pathname)?assets[pathname]:null;
-    if(!entry || !["GET","HEAD"].includes(request.method))return new Response("Not found",{status:404});
-    const type=pathname.endsWith(".webp")?"image/webp":pathname.endsWith(".js")?"text/javascript; charset=utf-8":"text/html; charset=utf-8";
+    if(!entry || !["GET","HEAD"].includes(request.method))return new Response("Not found",{status:404,headers:securityHeaders});
+    const type=pathname.endsWith(".webp")?"image/webp":/\.m?js$/.test(pathname)?"text/javascript; charset=utf-8":"text/html; charset=utf-8";
     return new Response(request.method==="HEAD"?null:Uint8Array.from(atob(entry),character=>character.charCodeAt(0)),{
-      headers:{"Content-Type":type,"X-Content-Type-Options":"nosniff","Cache-Control":"public, max-age=300"}
+      headers:{...(pathname==="/index.html"?await pageSecurityHeaders():securityHeaders),"Content-Type":type,"Cache-Control":"public, max-age=300"}
     });
   }
 };

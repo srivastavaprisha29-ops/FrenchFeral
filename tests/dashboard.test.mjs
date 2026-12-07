@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {summarizeGrammar,curriculumProgress} from "../curriculum/dashboard.mjs";import {recordAttempt} from "../curriculum/mastery.mjs";
+test("empty history is not zero accuracy",()=>{const s=summarizeGrammar({},0);assert.equal(s.total,546);assert.equal(s.topics[0].accuracy,null);assert.equal(s.recommendation,null);});
+test("due forms and weighted accuracy",()=>{let s=recordAttempt({},"present.parler.0",false,0);s=recordAttempt(s,"present.parler.1",true,0);const d=summarizeGrammar(s,0);assert.equal(d.due,1);assert.equal(d.topics[0].accuracy,50);assert.equal(d.calendar[0].count,1);assert.equal(d.calendar[1].count,1);assert.equal(d.recommendation,"present.parler.0");});
+test("coverage uses distinct lessons",()=>{assert.deepEqual(curriculumProgress([{id:0,level:1},{id:1,level:1}],id=>id===0,()=>false)[0],{level:"A1",total:2,studied:1,passed:0});});

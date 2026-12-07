@@ -1,0 +1,72 @@
+name: Curriculum tests
+on:
+  push:
+  pull_request:
+jobs:
+  curriculum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs
+      - run: node scripts/build.mjs
+      - run: node scripts/release-check.mjs > release-package.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-package-audit
+          path: release-package.json
+      - name: Check frontend module syntax
+        run: |
+          node --input-type=module -e 'import {readFileSync,writeFileSync} from "node:fs"; const html=readFileSync("index.html","utf8"); const match=html.match(/<script type="module">([\s\S]*?)<\/script>/); if(!match)throw Error("Missing module"); writeFileSync("/tmp/frenchferal-front.mjs",match[1]);'
+          node --check /tmp/frenchferal-front.mjs
+          node --check dist/server/index.js
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.51.1 @axe-core/playwright@4.10.2
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 > /tmp/frenchferal-http.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          npx playwright test tests/browser.spec.cjs tests/accessibility.spec.cjs tests/performance.spec.cjs --workers=1 --reporter=list,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/audit.json
+      - name: Summarize browser audit
+        if: always()
+        run: node scripts/browser-audit-summary.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-audit
+          path: test-results/
+
+  cross-browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @playwright/test@1.51.1 @axe-core/playwright@4.10.2
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: |
+          python3 -m http.server 8765 > /tmp/frenchferal-http.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          npx playwright test tests/browser.spec.cjs tests/accessibility.spec.cjs --browser=${{ matrix.browser }} --workers=1 --reporter=list,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-audit-${{ matrix.browser }}
+          path: test-results/

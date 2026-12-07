@@ -10,5 +10,6 @@
       "database_id": "535819f7-c09b-4480-90e6-e784e85b83c4",
       "migrations_dir": "drizzle"
     }
-  ]
+  ],
+  "keep_vars": true
 }

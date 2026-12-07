@@ -93,7 +93,7 @@ import { recordAttempt, revisionQueue, masteryScore, loadMastery, saveMastery } 
 import { verbs, tenses, conjugationExercises, gradeGrammar } from "./curriculum/grammar.mjs";
 import { exerciseBank, evaluateAnswer } from "./curriculum/engine.mjs";
 let accountUser = null;
-let independentAuthAvailable=false,googleAuthAvailable=false;
+let independentAuthAvailable=false,googleAuthAvailable=false,emailAuthAvailable=false;
 let remoteProgress = null;
 const independentHosting=location.hostname==="frenchferal.srivastavaprisha29.workers.dev";
 const hostedAccounts = location.protocol==="https:" && !location.hostname.endsWith(".github.io") && (!location.hostname.endsWith(".workers.dev") || independentHosting) && !document.querySelector('meta[name="frenchferal-static"]');
@@ -293,13 +293,29 @@ function queueProgress(){
   });
 }
 
+function emailAuthPanel(){
+ return '<section class="card section"><h3>Email account</h3><form data-form="email-auth"><label for="email-action">Account action</label><select id="email-action" name="action"><option value="login">Sign in</option><option value="register">Create account</option><option value="verify">Verify email</option><option value="forgot">Request recovery or verification code</option><option value="reset">Reset password</option></select><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required maxlength="254"><label for="auth-password">Password (for sign in, registration or reset)</label><input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="256"><label for="auth-token">One-time code (for verification or reset)</label><input id="auth-token" name="token" autocomplete="one-time-code" maxlength="64"><p class="muted">New passwords require at least 15 characters. Verification and recovery codes arrive by email.</p><button class="button" type="submit">Continue</button><p role="status" id="email-auth-status"></p></form></section>';
+}
+async function submitEmailAuth(form){
+ const fields=new FormData(form),action=fields.get("action"),out=form.querySelector("#email-auth-status"),button=form.querySelector("button");
+ if(button.disabled)return;
+ button.disabled=true;out.textContent="Please wait…";
+ try{
+ const response=await fetch("/api/auth/email/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:fields.get("email"),password:fields.get("password"),token:fields.get("token")})});
+ const result=await response.json();
+ form.elements.password.value="";form.elements.token.value="";
+ if(!response.ok){out.textContent=result.error||"Unable to complete request.";return;}
+ if(action==="login"){location.assign("/?view=account");return;}
+ out.textContent=result.message||(action==="verify"?"Email verified. You can now sign in.":"Password updated. You can now sign in.");
+ }catch{out.textContent="Connection unavailable. Please retry.";}finally{button.disabled=false;}
+}
 function accountPanel(){
   const status=accountMessage ? '<p role="status" class="feedback">'+escaped(accountMessage)+'</p>' : "";
   const button=(action,label)=>'<button class="button" type="button" data-account="'+action+'"'+(accountBusy?' disabled':'')+'>'+label+'</button>';
   if(!hostedAccounts)return intro("Account","Guest practice is available here. Progress stays in this browser. Account synchronization is not available on this static edition.");
   if(!accountReady)return intro("Account","Checking your connection…")+status+button("retry","Retry connection");
   if(!accountUser)return intro("Account","Keep practicing as a guest, or sign in to sync your dashboard across devices.")+status+
-    (independentHosting?((independentAuthAvailable?'<a class="button" href="/api/auth/login">Continue with GitHub</a>':'')+(googleAuthAvailable?'<a class="button" href="/api/auth/google/login">Continue with Google</a>':'')+(!independentAuthAvailable&&!googleAuthAvailable?'<p>Account sign-in is not configured yet. You can continue practicing as a guest.</p>':'')):'<a class="button" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Daccount" target="_top">Continue with ChatGPT</a>');
+    (independentHosting?((independentAuthAvailable?'<a class="button" href="/api/auth/login">Continue with GitHub</a>':'')+(googleAuthAvailable?'<a class="button" href="/api/auth/google/login">Continue with Google</a>':'')+(!independentAuthAvailable&&!googleAuthAvailable&&!emailAuthAvailable?'<p>Account sign-in is not configured yet. You can continue practicing as a guest.</p>':'')):'<a class="button" href="/signin-with-chatgpt?return_to=%2F%3Fview%3Daccount" target="_top">Continue with ChatGPT</a>')+(independentHosting&&emailAuthAvailable?emailAuthPanel():"");
   return intro("Account",independentHosting?"You’re signed in.":"You’re signed in with ChatGPT.")+status+
     '<div class="card"><h3>Progress & privacy</h3><p>FrenchFeral syncs progress totals, streak, mastery, exercise scores and writing drafts. Deleting synced progress clears this content but retains an account-linked version marker to prevent outdated devices restoring it. Guest progress is stored separately in this browser.</p><div class="actions">'+
     ((guestProgress.total || Object.values(cleanExtended(guestProgress.extended)).some(group=>Object.keys(group).length)) && !remoteProgress?.imported_guest ? button("import","Import practice from this browser"):"")+
@@ -359,6 +375,7 @@ async function initializeAccount(){
     const session=await accountRequest("/api/session");
     independentAuthAvailable=session.authAvailable===true;
     googleAuthAvailable=session.googleAvailable===true;
+    emailAuthAvailable=session.emailAvailable===true;
     await useAccount(session.user);
   }catch(error){
     accountMessage=error.message;
@@ -792,6 +809,7 @@ document.addEventListener("click",event=>{
 app.addEventListener("change",event=>{if(event.target.id==="advanced-unit"){advancedIndex=Number(event.target.value);render();}else if(event.target.id==="listen-mode"){listeningMode=event.target.value;render();}else if(event.target.id==="tense-choice"){selectedTense=event.target.value;render();}else if(event.target.id==="verb-choice"){selectedVerb=event.target.value;render();}});
 app.addEventListener("submit",event=>{
   event.preventDefault();
+  if(event.target.dataset.form==="email-auth"){void submitEmailAuth(event.target);return;}
   if(event.target.dataset.form==="placement"){const form=new FormData(event.target);const answers=placementQuestions.map(q=>form.has("placement-"+q.id)?Number(form.get("placement-"+q.id)):-1);const r=assessPlacement(answers);saveExtended("results","placement.diagnostic",{score:["A1","A2","B1","B2"].indexOf(r.recommendation)*25+25});const out=document.querySelector("#placement-result");out.innerHTML="<h3>Suggested study level: "+r.recommendation+"</h3><p>"+Object.entries(r.skills).map(([k,v])=>k+": "+v.correct+"/"+v.total).join(" · ")+"</p><p>"+Object.entries(r.levels).map(([k,v])=>k+": "+v.correct+"/"+v.total).join(" · ")+"</p><p>Your recommendation sets your starting pathway without marking earlier lessons as completed.</p>"+btn("go","Browse lessons","lessons")+btn("go","Advanced practice","advanced","ghost");return;}
   if(event.target.dataset.form==="vocabulary"){if(event.target.dataset.graded||!accountReady||accountBusy)return;const word=deck.find(w=>w.id===event.target.dataset.word);if(!word)return;event.target.dataset.graded="true";const ok=gradeWord(word,vocabDirection,new FormData(event.target).get("answer"));const state=attemptWord(cleanExtended(data.extended).vocabulary,word.id,ok);data.extended=mergeExtended(data.extended,{vocabulary:state});persist();document.querySelector("#vocab-feedback").textContent=(ok?"Correct. ":"Review: ")+word.fr+" — "+word.en;event.target.querySelector("button").disabled=true;document.querySelector("#vocab-next").hidden=false;return;}
   if(event.target.dataset.form==="advanced-reading"){const u=advancedUnits[advancedIndex];const r=assessReading(u,Number(new FormData(event.target).get("choice")));saveExtended("results","reading."+u.id,{score:r.correct?100:0});document.querySelector("#advanced-feedback").textContent=(r.correct?"Correct. ":"Try again. ")+r.feedback;return;}

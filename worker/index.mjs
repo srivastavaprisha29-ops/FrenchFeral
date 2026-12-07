@@ -131,6 +131,7 @@ async function oauthRoute(request,env,url){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
+    if(url.pathname.startsWith("/api/auth/email/")){try{return await emailAuthRoute(request,env,url);}catch{return json({error:"Email authentication temporarily unavailable."},503);}}
     if(url.pathname.startsWith("/api/auth/")){try{return await oauthRoute(request,env,url);}catch{return json({error:"Sign-in temporarily unavailable."},503);}}
     let identity=null;
     if(url.pathname==="/api/session"||url.pathname==="/api/progress"){

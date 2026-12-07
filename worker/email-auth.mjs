@@ -33,11 +33,15 @@ async function emailAuthRoute(request,env,url){
  }
  if(action==="forgot"){if(record)await emailIssue(env,email,record.verified?"reset":"verify",now);return accepted();}
  if(action==="verify"||action==="reset"){
-  if(!validToken(body.token)||!record||(action==="reset"&&!validPassword(body.password)))return json({error:"Invalid or expired code."},400);
+  if(!validToken(body.token)||!record||!validPassword(body.password)||(action==="verify"&&record.verified)||(action==="reset"&&!record.verified))return json({error:"Invalid or expired code."},400);
   const credentials=action==="reset"?await hashPassword(body.password):null;
   const token=await db.prepare("DELETE FROM email_auth_tokens WHERE token_hash=? AND email=? AND purpose=? AND expires>? RETURNING email").bind(await tokenHash(body.token),email,action,now).first();
   if(!token)return json({error:"Invalid or expired code."},400);
-  if(action==="verify")await db.prepare("UPDATE email_credentials SET verified=1 WHERE email=?").bind(email).run();
+  if(action==="verify"){
+   if(!validPassword(body.password))return json({error:"Choose a password and request a new verification code."},400);
+   const fresh=await hashPassword(body.password);
+   await db.batch([db.prepare("UPDATE email_credentials SET verified=1,password_hash=?,salt=? WHERE email=? AND verified=0").bind(fresh.password_hash,fresh.salt,email),db.prepare("DELETE FROM email_auth_tokens WHERE email=? AND purpose=\'verify\'").bind(email)]);
+  }
   else await db.batch([db.prepare("UPDATE email_credentials SET password_hash=?,salt=? WHERE email=?").bind(credentials.password_hash,credentials.salt,email),db.prepare("DELETE FROM auth_sessions WHERE user_id=?").bind(record.user_id),db.prepare("DELETE FROM email_auth_tokens WHERE email=?").bind(email)]);
   return json({ok:true});
  }

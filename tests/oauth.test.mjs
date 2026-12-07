@@ -49,3 +49,26 @@ test("production origin ignores legacy identity even if mistakenly enabled",asyn
  assert.deepEqual(await session.json(),{user:null,authAvailable:false});
  assert.equal((await worker.fetch(new Request(origin+"/api/progress",{headers}),env)).status,401);
 });
+
+test("Google OAuth uses isolated state and stable provider identity",async()=>{
+ const db=new DatabaseSync(":memory:");db.exec(read("drizzle/0002_oauth_sessions.sql"));
+ const env={GOOGLE_CLIENT_ID:"google-test",GOOGLE_CLIENT_SECRET:"secret",GITHUB_CLIENT_ID:"github-test",GITHUB_CLIENT_SECRET:"secret",DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}}};
+ const call=(path,headers={})=>worker.fetch(new Request(origin+path,{headers}),env);
+ const original=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>{
+ if(url==="https://oauth2.googleapis.com/token"){assert.equal(options.body.get("grant_type"),"authorization_code");assert.ok(options.body.get("code_verifier"));return Response.json({access_token:"test"});}
+ if(url==="https://openidconnect.googleapis.com/v1/userinfo")return Response.json({sub:"12345"});
+ throw Error("Unexpected fetch");
+ };
+ try{
+ const login=await call("/api/auth/google/login");assert.equal(login.status,303);
+ const target=new URL(login.headers.get("Location"));assert.equal(target.hostname,"accounts.google.com");
+ const state=target.searchParams.get("state"),query="?code=test&state="+state;
+ assert.equal((await call("/api/auth/callback"+query,{Cookie:"__Host-ff_state="+state})).status,400);
+ const headers={Cookie:"__Host-ff_google_state="+state};
+ const success=await call("/api/auth/google/callback"+query,headers);assert.equal(success.status,303);
+ assert.equal((await call("/api/auth/google/callback"+query,headers)).status,400);
+ const token=success.headers.get("Set-Cookie").match(/__Host-ff_session=([a-f0-9]{64})/)[1];
+ assert.deepEqual(await (await call("/api/session",{Cookie:"__Host-ff_session="+token})).json(),{user:{id:"google:12345"},authAvailable:true,googleAvailable:true});
+ }finally{globalThis.fetch=original;db.close();}
+});

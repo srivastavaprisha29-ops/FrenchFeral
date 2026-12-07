@@ -117,7 +117,7 @@ async function oauthRoute(request,env,url){
   const token=randomToken(),old=authCookie(request,"__Host-ff_session");
   if(validToken(old))await db.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await tokenHash(old)).run();
   await db.prepare("DELETE FROM auth_sessions WHERE expires<=?").bind(now).run();
-  await db.prepare("INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)").bind(await tokenHash(token),(google?"google:"+user.sub:"github:"+user.id),now+604800000).run();
+  await db.prepare("INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)").bind(await tokenHash(token),(env.AUTH_LINKING_ENABLED==="true"?await canonicalIdentity(db,google?"google":"github",google?user.sub:String(user.id)):(google?"google:"+user.sub:"github:"+user.id)),now+604800000).run();
   return authRedirect("/?view=account",[cookie(stateCookie,"",0),cookie("__Host-ff_session",token,604800)]);
  }
  if(url.pathname==="/api/auth/logout"&&request.method==="POST"){

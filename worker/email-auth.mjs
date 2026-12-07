@@ -48,8 +48,9 @@ async function emailAuthRoute(request,env,url){
  const dummy={salt:"00000000000000000000000000000000",password_hash:"pbkdf2-sha256:600000:"+"0".repeat(64)};
  const correct=await verifyPassword(body.password,record||dummy);
  if(!correct||!record?.verified)return json({error:"Invalid credentials or unverified email."},401);
+ const userId=env.AUTH_LINKING_ENABLED==="true"?await canonicalIdentity(db,"email",record.user_id.slice(6)):record.user_id;
  const token=randomToken(),old=authCookie(request,"__Host-ff_session");
  if(validToken(old))await db.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await tokenHash(old)).run();
- await db.prepare("INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)").bind(await tokenHash(token),record.user_id,now+604800000).run();
+ await db.prepare("INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)").bind(await tokenHash(token),userId,now+604800000).run();
  return new Response(JSON.stringify({ok:true}),{headers:{...apiHeaders,"Content-Type":"application/json","Set-Cookie":cookie("__Host-ff_session",token,604800)}});
 }

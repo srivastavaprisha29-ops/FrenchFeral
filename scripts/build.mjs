@@ -13,4 +13,5 @@ const persistence=(await readFile(new URL("curriculum/persistence.mjs",root),"ut
 const password=(await readFile(new URL("worker/password.mjs",root),"utf8")).replaceAll("export ","");
 const emailAuth=await readFile(new URL("worker/email-auth.mjs",root),"utf8");
 const identity=(await readFile(new URL("worker/identity.mjs",root),"utf8")).replaceAll("export ","");
-await writeFile(new URL("index.js",dist),"const assets = "+JSON.stringify(assets)+";\n"+persistence+"\n"+password+"\n"+emailAuth+"\n"+identity+"\n"+worker);
+const linkAuth=await readFile(new URL("worker/link-email.mjs",root),"utf8");
+await writeFile(new URL("index.js",dist),"const assets = "+JSON.stringify(assets)+";\n"+persistence+"\n"+password+"\n"+emailAuth+"\n"+identity+"\n"+linkAuth+"\n"+worker);

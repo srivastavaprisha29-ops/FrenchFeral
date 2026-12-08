@@ -6,8 +6,12 @@ async function linkEmailRoute(request,env,url){
  const sessionHash=await tokenHash(session),owner=await independentIdentity(request,env,url);
  if(!owner)return json({error:"Sign in first."},401);
  if(!await emailRate(db,"link:"+sessionHash,12,now))return json({error:"Try again later."},429);
- const raw=await request.text();if(raw.length>4096)return json({error:"Request too large."},413);
+ if(request.headers.get("Content-Type")?.split(";")[0]!=="application/json")return json({error:"Expected JSON."},415);
+ const reader=request.body?.getReader();if(!reader)return json({error:"Invalid request."},400);
+ let bytes=0,raw="";const decoder=new TextDecoder();
+ try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>4096){await reader.cancel();return json({error:"Request too large."},413);}raw+=decoder.decode(value,{stream:true});}raw+=decoder.decode();}finally{reader.releaseLock();}
  let body;try{body=JSON.parse(raw);}catch{return json({error:"Invalid request."},400);}
+ if(!body||typeof body!=="object")return json({error:"Invalid request."},400);
  const action=url.pathname.split("/").pop();
  if(action==="start"){
   if(!["github","google","email"].includes(body.provider))return json({error:"Invalid provider."},400);
@@ -19,6 +23,7 @@ async function linkEmailRoute(request,env,url){
  const hash=await tokenHash(body.token);
  const intent=await db.prepare("SELECT * FROM auth_link_intents WHERE token_hash=? AND session_hash=? AND canonical_user_id=? AND expires>?").bind(hash,sessionHash,owner,now).first();
  if(!intent)return json({error:"Expired intent."},400);
+ if(action==="status")return json({ownerProven:Boolean(intent.current_proven),candidateProven:Boolean(intent.candidate_subject)});
  if(action==="confirm")return await finalizeIdentityLink(db,hash,sessionHash,now)?json({ok:true}):json({error:"Link rejected or proofs incomplete."},409);
  if(action!=="email-proof"||!["owner","candidate"].includes(body.stage))return json({error:"Invalid action."},400);
  const email=normalizeEmail(body.email);

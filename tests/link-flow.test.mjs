@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync,readdirSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const source=["curriculum/persistence.mjs","worker/password.mjs","worker/email-auth.mjs","worker/identity.mjs","worker/link-email.mjs"].map(p=>read(p).replaceAll("export ","")).join("\n")+"\n"+read("worker/index.mjs");
+const worker=(await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"))).default;
+const origin="https://frenchferal.srivastavaprisha29.workers.dev";
+test("enabled linking requires two proofs, preserves session and resolves candidate identity",async()=>{
+ const db=new DatabaseSync(":memory:");
+ for(const p of readdirSync(new URL("../drizzle/",import.meta.url)).filter(p=>p.endsWith(".sql")).sort())db.exec(read("drizzle/"+p));
+ const DB={prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};},async batch(stmts){db.exec("BEGIN");try{const result=[];for(const s of stmts)result.push(await s.run());db.exec("COMMIT");return result;}catch(e){db.exec("ROLLBACK");throw e;}}};
+ const env={DB,AUTH_LINKING_ENABLED:"true",GITHUB_CLIENT_ID:"test",GITHUB_CLIENT_SECRET:"test",GOOGLE_CLIENT_ID:"test",GOOGLE_CLIENT_SECRET:"test"};
+ const session="a".repeat(64),hash=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(session))).toString("hex");
+ db.prepare("INSERT INTO auth_sessions VALUES(?,?,?)").run(hash,"github:123",Date.now()+600000);
+ const cookie="__Host-ff_session="+session;
+ const post=(action,body)=>worker.fetch(new Request(origin+"/api/auth/link/"+action,{method:"POST",headers:{Origin:origin,Cookie:cookie,"Content-Type":"application/json"},body:JSON.stringify(body)}),env);
+ const original=globalThis.fetch;
+ globalThis.fetch=async(url)=>{if(url.includes("access_token")||url.includes("oauth2.googleapis.com/token"))return Response.json({access_token:"mock"});if(url==="https://api.github.com/user")return Response.json({id:123});if(url.includes("userinfo"))return Response.json({sub:"456"});throw Error("Unexpected provider");};
+ try{
+ const start=await post("start",{provider:"google"});assert.equal(start.status,200);const {token}=await start.json();
+ assert.equal((await post("oauth-proof",{token,provider:"google",stage:"candidate"})).status,409);
+ for(const [provider,stage] of [["github","owner"],["google","candidate"]]){
+ const proof=await post("oauth-proof",{token,provider,stage});assert.equal(proof.status,200);
+ const target=new URL((await proof.json()).url),state=target.searchParams.get("state"),google=provider==="google";
+ const path=google?"/api/auth/google/callback":"/api/auth/callback";
+ const response=await worker.fetch(new Request(origin+path+"?code=mock&state="+state,{headers:{Cookie:cookie+"; "+(google?"__Host-ff_google_state":"__Host-ff_state")+"="+state}}),env);
+ assert.equal(response.status,303);assert.ok(!response.headers.get("Set-Cookie").includes("__Host-ff_session"));
+ }
+ assert.deepEqual(await (await post("status",{token})).json(),{ownerProven:true,candidateProven:true});
+ assert.equal((await post("confirm",{token})).status,200);
+ assert.equal(db.prepare("SELECT user_id FROM auth_identities WHERE provider='google' AND subject='456'").get().user_id,"github:123");
+ assert.equal((await post("confirm",{token})).status,400);
+ assert.equal(db.prepare("SELECT user_id FROM auth_sessions WHERE token_hash=?").get(hash).user_id,"github:123");
+ }finally{globalThis.fetch=original;db.close();}
+});

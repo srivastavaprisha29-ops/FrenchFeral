@@ -120,6 +120,7 @@ async function oauthRoute(request,env,url){
     const session=authCookie(request,"__Host-ff_session"),provider=google?"google":"github",subject=google?user.sub:String(user.id);
     if(!validToken(session)||await tokenHash(session)!==proof.session_hash||proof.expires<=now||proof.provider!==provider)return json({error:"Invalid linking proof."},403);
     const owner=await independentIdentity(request,env,url);
+    if(!owner)return json({error:"Session expired."},401);
     const intent=await db.prepare("SELECT * FROM auth_link_intents WHERE token_hash=? AND session_hash=? AND canonical_user_id=? AND expires>?").bind(proof.intent_hash,proof.session_hash,owner,now).first();
     if(!intent)return json({error:"Expired linking request."},403);
     const canonical=await canonicalIdentity(db,provider,subject);

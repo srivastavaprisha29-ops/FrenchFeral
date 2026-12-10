@@ -114,6 +114,25 @@ async function oauthRoute(request,env,url){
   const result=await exchange.json();if(!exchange.ok||typeof result.access_token!=="string")return json({error:"Sign-in failed."},502);
   const profile=await fetch(google?"https://openidconnect.googleapis.com/v1/userinfo":"https://api.github.com/user",{headers:{Authorization:"Bearer "+result.access_token,Accept:"application/vnd.github+json","User-Agent":"FrenchFeral"}});
   const user=await profile.json();if(!profile.ok||(google?typeof user.sub!=="string"||! /^[0-9]{1,255}$/.test(user.sub):!Number.isSafeInteger(user.id)||user.id<=0))return json({error:"Sign-in failed."},502);
+  if(env.AUTH_LINKING_ENABLED==="true"){
+   const proof=await db.prepare("DELETE FROM auth_link_oauth_states WHERE state_hash=? RETURNING *").bind(await stateKey(state)).first();
+   if(proof){
+    const session=authCookie(request,"__Host-ff_session"),provider=google?"google":"github",subject=google?user.sub:String(user.id);
+    if(!validToken(session)||await tokenHash(session)!==proof.session_hash||proof.expires<=now||proof.provider!==provider)return json({error:"Invalid linking proof."},403);
+    const owner=await independentIdentity(request,env,url);
+    const intent=await db.prepare("SELECT * FROM auth_link_intents WHERE token_hash=? AND session_hash=? AND canonical_user_id=? AND expires>?").bind(proof.intent_hash,proof.session_hash,owner,now).first();
+    if(!intent)return json({error:"Expired linking request."},403);
+    const canonical=await canonicalIdentity(db,provider,subject);
+    if(proof.stage==="owner"){
+     if(canonical!==owner)return json({error:"Wrong account."},403);
+     await db.prepare("UPDATE auth_link_intents SET current_proven=1 WHERE token_hash=? AND session_hash=? AND expires>?").bind(proof.intent_hash,proof.session_hash,now).run();
+    }else{
+     if(!intent.current_proven||intent.candidate_provider!==provider||canonical!==nativeIdentity(provider,subject)||canonical===owner)return json({error:"Candidate not eligible."},409);
+     await db.prepare("UPDATE auth_link_intents SET candidate_subject=? WHERE token_hash=? AND session_hash=? AND expires>? AND candidate_subject IS NULL").bind(subject,proof.intent_hash,proof.session_hash,now).run();
+    }
+    return authRedirect("/?view=account",[cookie(stateCookie,"",0)]);
+   }
+  }
   const token=randomToken(),old=authCookie(request,"__Host-ff_session");
   if(validToken(old))await db.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await tokenHash(old)).run();
   await db.prepare("DELETE FROM auth_sessions WHERE expires<=?").bind(now).run();

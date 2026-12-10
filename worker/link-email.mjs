@@ -23,6 +23,19 @@ async function linkEmailRoute(request,env,url){
  const hash=await tokenHash(body.token);
  const intent=await db.prepare("SELECT * FROM auth_link_intents WHERE token_hash=? AND session_hash=? AND canonical_user_id=? AND expires>?").bind(hash,sessionHash,owner,now).first();
  if(!intent)return json({error:"Expired intent."},400);
+ if(action==="oauth-proof"){
+  const {provider,stage}=body;
+  if(!["github","google"].includes(provider)||!["owner","candidate"].includes(stage))return json({error:"Invalid proof."},400);
+  if(stage==="candidate"&&(!intent.current_proven||intent.candidate_provider!==provider||intent.candidate_subject))return json({error:"Candidate not eligible."},409);
+  const google=provider==="google";
+  if(!(google?googleEnabled(env,url):authEnabled(env,url)))return json({error:"Provider unavailable."},503);
+  const state=randomToken(),verifier=randomToken(),stateHash=await tokenHash(google?"google:"+state:state);
+  const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+  await db.batch([db.prepare("INSERT INTO oauth_states(state_hash,verifier,expires) VALUES(?,?,?)").bind(stateHash,verifier,intent.expires),db.prepare("INSERT INTO auth_link_oauth_states(state_hash,intent_hash,session_hash,provider,stage,expires) VALUES(?,?,?,?,?,?)").bind(stateHash,hash,sessionHash,provider,stage,intent.expires)]);
+  const target=new URL(google?"https://accounts.google.com/o/oauth2/v2/auth":"https://github.com/login/oauth/authorize");
+  target.search=new URLSearchParams({client_id:google?env.GOOGLE_CLIENT_ID:env.GITHUB_CLIENT_ID,redirect_uri:authOrigin+(google?"/api/auth/google/callback":"/api/auth/callback"),state,code_challenge:challenge,code_challenge_method:"S256",...(google?{response_type:"code",scope:"openid",prompt:"select_account"}:{prompt:"select_account"})}).toString();
+  return new Response(JSON.stringify({url:target.href}),{headers:{...apiHeaders,"Content-Type":"application/json","Set-Cookie":cookie(google?"__Host-ff_google_state":"__Host-ff_state",state,600)}});
+ }
  if(action==="status")return json({ownerProven:Boolean(intent.current_proven),candidateProven:Boolean(intent.candidate_subject)});
  if(action==="confirm")return await finalizeIdentityLink(db,hash,sessionHash,now)?json({ok:true}):json({error:"Link rejected or proofs incomplete."},409);
  if(action!=="email-proof"||!["owner","candidate"].includes(body.stage))return json({error:"Invalid action."},400);

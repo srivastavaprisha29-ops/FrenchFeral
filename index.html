@@ -320,7 +320,7 @@ async function submitLinkAuth(form){
  if(button.disabled)return;
  button.disabled=true;
  try{
- if(action==="cancel"){sessionStorage.removeItem(key);out.textContent="Linking cancelled in this tab.";return;}
+ 
  const token=sessionStorage.getItem(key);
  if(action!=="start"&&!token){out.textContent="Start linking first.";return;}
  const proof=action==="owner"||action==="candidate";
@@ -331,8 +331,8 @@ async function submitLinkAuth(form){
  if(!response.ok){out.textContent=result.error||"Linking failed.";return;}
  if(result.token)sessionStorage.setItem(key,result.token);
  if(result.url){const target=new URL(result.url);if(!["https://github.com","https://accounts.google.com"].includes(target.origin))throw Error("Invalid provider");location.assign(target.href);return;}
- if(action==="confirm")sessionStorage.removeItem(key);
- out.textContent=action==="status"?"Existing account: "+(result.ownerProven?"verified":"pending")+". Additional account: "+(result.candidateProven?"verified":"pending")+".":action==="start"?"Request started. Verify your existing account.":action==="confirm"?"Accounts linked.":"Verification completed.";
+ if(action==="confirm"||action==="cancel")sessionStorage.removeItem(key);
+ out.textContent=action==="status"?"Existing account: "+(result.ownerProven?"verified":"pending")+". Additional account: "+(result.candidateProven?"verified":"pending")+".":action==="start"?"Request started. Verify your existing account.":action==="cancel"?"Linking cancelled.":action==="confirm"?"Accounts linked.":"Verification completed.";
  }catch{out.textContent="Unable to complete linking. Please retry.";}finally{form.elements.password.value="";button.disabled=false;}
 }
 function accountPanel(){

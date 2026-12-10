@@ -93,7 +93,7 @@ import { recordAttempt, revisionQueue, masteryScore, loadMastery, saveMastery } 
 import { verbs, tenses, conjugationExercises, gradeGrammar } from "./curriculum/grammar.mjs";
 import { exerciseBank, evaluateAnswer } from "./curriculum/engine.mjs";
 let accountUser = null;
-let independentAuthAvailable=false,googleAuthAvailable=false,emailAuthAvailable=false;
+let independentAuthAvailable=false,googleAuthAvailable=false,emailAuthAvailable=false,linkingAvailable=false;
 let remoteProgress = null;
 const independentHosting=location.hostname==="frenchferal.srivastavaprisha29.workers.dev";
 const hostedAccounts = location.protocol==="https:" && !location.hostname.endsWith(".github.io") && (!location.hostname.endsWith(".workers.dev") || independentHosting) && !document.querySelector('meta[name="frenchferal-static"]');
@@ -310,6 +310,31 @@ async function submitEmailAuth(form){
  out.textContent=result.message||(action==="verify"?"Email verified. You can now sign in.":"Password updated. You can now sign in.");
  }catch{out.textContent="Connection unavailable. Please retry.";}finally{button.disabled=false;}
 }
+function linkingPanel(){
+ if(!linkingAvailable)return "";
+ const options=(independentAuthAvailable?'<option value="github">GitHub</option>':'')+(googleAuthAvailable?'<option value="google">Google</option>':'')+(emailAuthAvailable?'<option value="email">Email</option>':'');
+ return '<section class="card"><h3>Link sign-in methods</h3><p>Verify both accounts before confirming. Accounts with separate saved progress cannot be merged.</p><form data-form="link-auth"><label>Additional sign-in method<select name="candidate">'+options+'</select></label><label>Action<select name="action"><option value="start">Start linking</option><option value="owner">Verify existing account</option><option value="candidate">Verify additional account</option><option value="status">Check verification</option><option value="confirm">Confirm linking</option><option value="cancel">Cancel</option></select></label><label>Verification method<select name="provider">'+options+'</select></label><label>Email (email verification only)<input name="email" type="email" autocomplete="email"></label><label>Password (email verification only)<input name="password" type="password" autocomplete="current-password"></label><button class="button" type="submit">Continue</button><p role="status"></p></form></section>';
+}
+async function submitLinkAuth(form){
+ const f=new FormData(form),action=f.get("action"),provider=f.get("provider"),out=form.querySelector('[role="status"]'),button=form.querySelector("button"),key="ff.link.intent";
+ if(button.disabled)return;
+ button.disabled=true;
+ try{
+ if(action==="cancel"){sessionStorage.removeItem(key);out.textContent="Linking cancelled in this tab.";return;}
+ const token=sessionStorage.getItem(key);
+ if(action!=="start"&&!token){out.textContent="Start linking first.";return;}
+ const proof=action==="owner"||action==="candidate";
+ const route=proof?(provider==="email"?"email-proof":"oauth-proof"):action;
+ if(action==="confirm"&&!window.confirm("Link this verified account to your existing learner progress?"))return;
+ const response=await fetch("/api/auth/link/"+route,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,provider:action==="start"?f.get("candidate"):provider,stage:action,email:f.get("email"),password:f.get("password")})});
+ const result=await response.json();
+ if(!response.ok){out.textContent=result.error||"Linking failed.";return;}
+ if(result.token)sessionStorage.setItem(key,result.token);
+ if(result.url){const target=new URL(result.url);if(!["https://github.com","https://accounts.google.com"].includes(target.origin))throw Error("Invalid provider");location.assign(target.href);return;}
+ if(action==="confirm")sessionStorage.removeItem(key);
+ out.textContent=action==="status"?"Existing account: "+(result.ownerProven?"verified":"pending")+". Additional account: "+(result.candidateProven?"verified":"pending")+".":action==="start"?"Request started. Verify your existing account.":action==="confirm"?"Accounts linked.":"Verification completed.";
+ }catch{out.textContent="Unable to complete linking. Please retry.";}finally{form.elements.password.value="";button.disabled=false;}
+}
 function accountPanel(){
   const status=accountMessage ? '<p role="status" class="feedback">'+escaped(accountMessage)+'</p>' : "";
   const button=(action,label)=>'<button class="button" type="button" data-account="'+action+'"'+(accountBusy?' disabled':'')+'>'+label+'</button>';
@@ -320,7 +345,7 @@ function accountPanel(){
   return intro("Account",independentHosting?"You’re signed in.":"You’re signed in with ChatGPT.")+status+
     '<div class="card"><h3>Progress & privacy</h3><p>FrenchFeral syncs progress totals, streak, mastery, exercise scores and writing drafts. Deleting synced progress clears this content but retains an account-linked version marker to prevent outdated devices restoring it. Guest progress is stored separately in this browser.</p><div class="actions">'+
     ((guestProgress.total || Object.values(cleanExtended(guestProgress.extended)).some(group=>Object.keys(group).length)) && !remoteProgress?.imported_guest ? button("import","Import practice from this browser"):"")+
-    button("retry","Retry sync")+button("signout","Sign out")+button("reset","Reset progress")+button("delete","Delete synced data")+'</div></div>';
+    button("retry","Retry sync")+button("signout","Sign out")+button("reset","Reset progress")+button("delete","Delete synced data")+'</div></div>'+linkingPanel();
 }
 
 async function accountAction(action){
@@ -376,7 +401,7 @@ async function initializeAccount(){
     const session=await accountRequest("/api/session");
     independentAuthAvailable=session.authAvailable===true;
     googleAuthAvailable=session.googleAvailable===true;
-    emailAuthAvailable=session.emailAvailable===true;
+    emailAuthAvailable=session.emailAvailable===true;linkingAvailable=session.linkingAvailable===true;
     await useAccount(session.user);
   }catch(error){
     accountMessage=error.message;
@@ -810,6 +835,7 @@ document.addEventListener("click",event=>{
 app.addEventListener("change",event=>{if(event.target.id==="advanced-unit"){advancedIndex=Number(event.target.value);render();}else if(event.target.id==="listen-mode"){listeningMode=event.target.value;render();}else if(event.target.id==="tense-choice"){selectedTense=event.target.value;render();}else if(event.target.id==="verb-choice"){selectedVerb=event.target.value;render();}});
 app.addEventListener("submit",event=>{
   event.preventDefault();
+  if(event.target.dataset.form==="link-auth"){void submitLinkAuth(event.target);return;}
   if(event.target.dataset.form==="email-auth"){void submitEmailAuth(event.target);return;}
   if(event.target.dataset.form==="placement"){const form=new FormData(event.target);const answers=placementQuestions.map(q=>form.has("placement-"+q.id)?Number(form.get("placement-"+q.id)):-1);const r=assessPlacement(answers);saveExtended("results","placement.diagnostic",{score:["A1","A2","B1","B2"].indexOf(r.recommendation)*25+25});const out=document.querySelector("#placement-result");out.innerHTML="<h3>Suggested study level: "+r.recommendation+"</h3><p>"+Object.entries(r.skills).map(([k,v])=>k+": "+v.correct+"/"+v.total).join(" · ")+"</p><p>"+Object.entries(r.levels).map(([k,v])=>k+": "+v.correct+"/"+v.total).join(" · ")+"</p><p>Your recommendation sets your starting pathway without marking earlier lessons as completed.</p>"+btn("go","Browse lessons","lessons")+btn("go","Advanced practice","advanced","ghost");return;}
   if(event.target.dataset.form==="vocabulary"){if(event.target.dataset.graded||!accountReady||accountBusy)return;const word=deck.find(w=>w.id===event.target.dataset.word);if(!word)return;event.target.dataset.graded="true";const ok=gradeWord(word,vocabDirection,new FormData(event.target).get("answer"));const state=attemptWord(cleanExtended(data.extended).vocabulary,word.id,ok);data.extended=mergeExtended(data.extended,{vocabulary:state});persist();document.querySelector("#vocab-feedback").textContent=(ok?"Correct. ":"Review: ")+word.fr+" — "+word.en;event.target.querySelector("button").disabled=true;document.querySelector("#vocab-next").hidden=false;return;}

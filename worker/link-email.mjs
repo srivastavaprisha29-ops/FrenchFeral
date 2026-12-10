@@ -36,6 +36,7 @@ async function linkEmailRoute(request,env,url){
   target.search=new URLSearchParams({client_id:google?env.GOOGLE_CLIENT_ID:env.GITHUB_CLIENT_ID,redirect_uri:authOrigin+(google?"/api/auth/google/callback":"/api/auth/callback"),state,code_challenge:challenge,code_challenge_method:"S256",...(google?{response_type:"code",scope:"openid",prompt:"select_account"}:{prompt:"select_account"})}).toString();
   return new Response(JSON.stringify({url:target.href}),{headers:{...apiHeaders,"Content-Type":"application/json","Set-Cookie":cookie(google?"__Host-ff_google_state":"__Host-ff_state",state,600)}});
  }
+ if(action==="cancel"){await db.batch([db.prepare("DELETE FROM oauth_states WHERE state_hash IN (SELECT state_hash FROM auth_link_oauth_states WHERE intent_hash=? AND session_hash=?)").bind(hash,sessionHash),db.prepare("DELETE FROM auth_link_oauth_states WHERE intent_hash=? AND session_hash=?").bind(hash,sessionHash),db.prepare("DELETE FROM auth_link_intents WHERE token_hash=? AND session_hash=?").bind(hash,sessionHash)]);return json({ok:true});}
  if(action==="status")return json({ownerProven:Boolean(intent.current_proven),candidateProven:Boolean(intent.candidate_subject)});
  if(action==="confirm")return await finalizeIdentityLink(db,hash,sessionHash,now)?json({ok:true}):json({error:"Link rejected or proofs incomplete."},409);
  if(action!=="email-proof"||!["owner","candidate"].includes(body.stage))return json({error:"Invalid action."},400);

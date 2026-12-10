@@ -42,14 +42,17 @@ async function linkEmailRoute(request,env,url){
  if(action!=="email-proof"||!["owner","candidate"].includes(body.stage))return json({error:"Invalid action."},400);
  const email=normalizeEmail(body.email);
  if(!email)return json({error:"Invalid credentials."},401);
+ if(!await emailRate(db,"link-email:"+await tokenHash(email),8,now)||!await emailRate(db,"link-ip:"+await tokenHash(request.headers.get("CF-Connecting-IP")||"unknown"),30,now))return json({error:"Try again later."},429);
  const record=await db.prepare("SELECT * FROM email_credentials WHERE email=? AND verified=1").bind(email).first();
- if(!record||!await verifyPassword(body.password,record))return json({error:"Invalid credentials."},401);
+ const dummy={salt:"00000000000000000000000000000000",password_hash:"pbkdf2-sha256:600000:"+"0".repeat(64)};
+ const correct=await verifyPassword(body.password,record||dummy);
+ if(!correct||!record)return json({error:"Invalid credentials."},401);
  const subject=record.user_id.slice(6),canonical=await canonicalIdentity(db,"email",subject);
  if(body.stage==="owner"){
   if(canonical!==owner)return json({error:"Wrong account."},403);
   await db.prepare("UPDATE auth_link_intents SET current_proven=1 WHERE token_hash=? AND session_hash=?").bind(hash,sessionHash).run();
  }else{
-  if(intent.candidate_provider!=="email"||!intent.current_proven||canonical!==record.user_id)return json({error:"Candidate not eligible."},409);
+  if(intent.candidate_provider!=="email"||!intent.current_proven||canonical!==record.user_id||canonical===owner)return json({error:"Candidate not eligible."},409);
   await db.prepare("UPDATE auth_link_intents SET candidate_subject=? WHERE token_hash=? AND session_hash=? AND candidate_subject IS NULL").bind(subject,hash,sessionHash).run();
  }
  return json({ok:true});

@@ -32,5 +32,18 @@ test("enabled linking requires two proofs, preserves session and resolves candid
  assert.equal(db.prepare("SELECT user_id FROM auth_identities WHERE provider='google' AND subject='456'").get().user_id,"github:123");
  assert.equal((await post("confirm",{token})).status,400);
  assert.equal(db.prepare("SELECT user_id FROM auth_sessions WHERE token_hash=?").get(hash).user_id,"github:123");
+ for(const mode of ["missing-proof","disabled","cancelled"]){
+ const {token}=await (await post("start",{provider:"google"})).json();
+ const proof=await post("oauth-proof",{token,provider:"github",stage:"owner"});assert.equal(proof.status,200);
+ const state=new URL((await proof.json()).url).searchParams.get("state");
+ if(mode==="missing-proof")db.exec("DELETE FROM auth_link_oauth_states");
+ if(mode==="disabled")env.AUTH_LINKING_ENABLED="false";
+ if(mode==="cancelled")assert.equal((await post("cancel",{token})).status,200);
+ const response=await worker.fetch(new Request(origin+"/api/auth/callback?code=mock&state="+state,{headers:{Cookie:cookie+"; __Host-ff_state="+state}}),env);
+ assert.equal(response.status,mode==="cancelled"?400:403);
+ assert.ok(!(response.headers.get("Set-Cookie")||"").includes("__Host-ff_session"));
+ assert.equal(db.prepare("SELECT user_id FROM auth_sessions WHERE token_hash=?").get(hash).user_id,"github:123");
+ env.AUTH_LINKING_ENABLED="true";
+ }
  }finally{globalThis.fetch=original;db.close();}
 });

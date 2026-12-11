@@ -110,13 +110,17 @@ async function oauthRoute(request,env,url){
   if(!validToken(state)||state!==authCookie(request,stateCookie)||!code||code.length>1024)return json({error:"Invalid authorization response."},400);
   const row=await db.prepare("DELETE FROM oauth_states WHERE state_hash=? AND expires>? RETURNING verifier").bind(await stateKey(state),now).first();
   if(!row)return json({error:"Authorization expired or already used."},400);
-  const exchange=google?await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,code,redirect_uri:callback,code_verifier:row.verifier,grant_type:"authorization_code"})}):await fetch("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:callback,code_verifier:row.verifier})});
+  const linkingProof=row.verifier.startsWith("link:");
+  if(linkingProof&&env.AUTH_LINKING_ENABLED!=="true")return json({error:"Linking unavailable."},403);
+  const verifier=linkingProof?row.verifier.slice(5):row.verifier;
+  const exchange=google?await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,code,redirect_uri:callback,code_verifier:verifier,grant_type:"authorization_code"})}):await fetch("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,code,redirect_uri:callback,code_verifier:verifier})});
   const result=await exchange.json();if(!exchange.ok||typeof result.access_token!=="string")return json({error:"Sign-in failed."},502);
   const profile=await fetch(google?"https://openidconnect.googleapis.com/v1/userinfo":"https://api.github.com/user",{headers:{Authorization:"Bearer "+result.access_token,Accept:"application/vnd.github+json","User-Agent":"FrenchFeral"}});
   const user=await profile.json();if(!profile.ok||(google?typeof user.sub!=="string"||! /^[0-9]{1,255}$/.test(user.sub):!Number.isSafeInteger(user.id)||user.id<=0))return json({error:"Sign-in failed."},502);
-  if(env.AUTH_LINKING_ENABLED==="true"){
+  if(linkingProof){
    const proof=await db.prepare("DELETE FROM auth_link_oauth_states WHERE state_hash=? RETURNING *").bind(await stateKey(state)).first();
-   if(proof){
+   if(!proof)return json({error:"Linking proof expired or cancelled."},403);
+   {
     const session=authCookie(request,"__Host-ff_session"),provider=google?"google":"github",subject=google?user.sub:String(user.id);
     if(!validToken(session)||await tokenHash(session)!==proof.session_hash||proof.expires<=now||proof.provider!==provider)return json({error:"Invalid linking proof."},403);
     const owner=await independentIdentity(request,env,url);

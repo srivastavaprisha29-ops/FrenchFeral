@@ -130,11 +130,22 @@ async function oauthRoute(request,env,url){
     const canonical=await canonicalIdentity(db,provider,subject);
     if(proof.stage==="owner"){
      if(canonical!==owner)return json({error:"Wrong account."},403);
-     await db.prepare("UPDATE auth_link_intents SET current_proven=1 WHERE token_hash=? AND session_hash=? AND expires>?").bind(proof.intent_hash,proof.session_hash,now).run();
-    }else{
-     if(!intent.current_proven||intent.candidate_provider!==provider||canonical!==nativeIdentity(provider,subject)||canonical===owner)return json({error:"Candidate not eligible."},409);
-     await db.prepare("UPDATE auth_link_intents SET candidate_subject=? WHERE token_hash=? AND session_hash=? AND expires>? AND candidate_subject IS NULL").bind(subject,proof.intent_hash,proof.session_hash,now).run();
+    }else if(!intent.current_proven||intent.candidate_provider!==provider||canonical!==nativeIdentity(provider,subject)||canonical===owner)return json({error:"Candidate not eligible."},409);
+    if(!env.RESEND_API_KEY||!env.AUTH_FROM_EMAIL)return json({error:"Ownership verification unavailable."},503);
+    let email;
+    if(google){if(user.email_verified===true)email=normalizeEmail(user.email);}
+    else{
+     const emails=await fetch("https://api.github.com/user/emails",{headers:{Authorization:"Bearer "+result.access_token,Accept:"application/vnd.github+json","User-Agent":"FrenchFeral"}});
+     if(emails.ok){const list=await emails.json();if(Array.isArray(list))email=normalizeEmail(list.find(e=>e.primary===true&&e.verified===true)?.email);}
     }
+    if(!email)return json({error:"Verified provider email required."},403);
+    if(!await emailRate(db,"link-delivery:"+await tokenHash(email),4,now))return json({error:"Try again later."},429);
+    const code=randomToken(),codeHash=await tokenHash(code);
+    await db.prepare("INSERT INTO auth_link_challenges(token_hash,intent_hash,session_hash,provider,subject,stage,expires) VALUES(?,?,?,?,?,?,?)").bind(codeHash,proof.intent_hash,proof.session_hash,provider,subject,proof.stage,Math.min(intent.expires,now+300000)).run();
+    try{
+     const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.AUTH_FROM_EMAIL,to:[email],subject:"FrenchFeral account linking verification",text:"Your account linking code: "+code+"\nExpires within five minutes. Do not share this code. Ignore if not requested."})});
+     if(!sent.ok)throw Error("Delivery failed");
+    }catch{await db.prepare("DELETE FROM auth_link_challenges WHERE token_hash=?").bind(codeHash).run();return json({error:"Verification delivery failed."},502);}
     return authRedirect("/?view=account",[cookie(stateCookie,"",0)]);
    }
   }

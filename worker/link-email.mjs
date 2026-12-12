@@ -33,10 +33,20 @@ async function linkEmailRoute(request,env,url){
   const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
   await db.batch([db.prepare("INSERT INTO oauth_states(state_hash,verifier,expires) VALUES(?,?,?)").bind(stateHash,"link:"+verifier,intent.expires),db.prepare("INSERT INTO auth_link_oauth_states(state_hash,intent_hash,session_hash,provider,stage,expires) VALUES(?,?,?,?,?,?)").bind(stateHash,hash,sessionHash,provider,stage,intent.expires)]);
   const target=new URL(google?"https://accounts.google.com/o/oauth2/v2/auth":"https://github.com/login/oauth/authorize");
-  target.search=new URLSearchParams({client_id:google?env.GOOGLE_CLIENT_ID:env.GITHUB_CLIENT_ID,redirect_uri:authOrigin+(google?"/api/auth/google/callback":"/api/auth/callback"),state,code_challenge:challenge,code_challenge_method:"S256",...(google?{response_type:"code",scope:"openid",prompt:"select_account"}:{prompt:"select_account"})}).toString();
+  target.search=new URLSearchParams({client_id:google?env.GOOGLE_CLIENT_ID:env.GITHUB_CLIENT_ID,redirect_uri:authOrigin+(google?"/api/auth/google/callback":"/api/auth/callback"),state,code_challenge:challenge,code_challenge_method:"S256",...(google?{response_type:"code",scope:"openid email",prompt:"select_account"}:{prompt:"select_account",scope:"user:email"})}).toString();
   return new Response(JSON.stringify({url:target.href}),{headers:{...apiHeaders,"Content-Type":"application/json","Set-Cookie":cookie(google?"__Host-ff_google_state":"__Host-ff_state",state,600)}});
  }
  if(action==="cancel"){await db.batch([db.prepare("DELETE FROM oauth_states WHERE state_hash IN (SELECT state_hash FROM auth_link_oauth_states WHERE intent_hash=? AND session_hash=?)").bind(hash,sessionHash),db.prepare("DELETE FROM auth_link_oauth_states WHERE intent_hash=? AND session_hash=?").bind(hash,sessionHash),db.prepare("DELETE FROM auth_link_intents WHERE token_hash=? AND session_hash=?").bind(hash,sessionHash)]);return json({ok:true});}
+ if(action==="challenge"){
+  if(!validToken(body.code)||typeof body.code!=="string")return json({error:"Invalid code."},400);
+  const proof=await db.prepare("DELETE FROM auth_link_challenges WHERE token_hash=? AND intent_hash=? AND session_hash=? AND expires>? RETURNING *").bind(await tokenHash(body.code),hash,sessionHash,now).first();
+  if(!proof)return json({error:"Invalid or expired code."},400);
+  const canonical=await canonicalIdentity(db,proof.provider,proof.subject);
+  if(proof.stage==="owner"&&canonical===owner)await db.prepare("UPDATE auth_link_intents SET current_proven=1 WHERE token_hash=? AND session_hash=? AND expires>?").bind(hash,sessionHash,now).run();
+  else if(proof.stage==="candidate"&&intent.current_proven&&intent.candidate_provider===proof.provider&&canonical===nativeIdentity(proof.provider,proof.subject)&&canonical!==owner)await db.prepare("UPDATE auth_link_intents SET candidate_subject=? WHERE token_hash=? AND session_hash=? AND expires>? AND candidate_subject IS NULL").bind(proof.subject,hash,sessionHash,now).run();
+  else return json({error:"Proof no longer eligible."},409);
+  return json({ok:true});
+ }
  if(action==="status")return json({ownerProven:Boolean(intent.current_proven),candidateProven:Boolean(intent.candidate_subject)});
  if(action==="confirm")return await finalizeIdentityLink(db,hash,sessionHash,now)?json({ok:true}):json({error:"Link rejected or proofs incomplete."},409);
  if(action!=="email-proof"||!["owner","candidate"].includes(body.stage))return json({error:"Invalid action."},400);

@@ -313,7 +313,7 @@ async function submitEmailAuth(form){
 function linkingPanel(){
  if(!linkingAvailable)return "";
  const options=(independentAuthAvailable?'<option value="github">GitHub</option>':'')+(googleAuthAvailable?'<option value="google">Google</option>':'')+(emailAuthAvailable?'<option value="email">Email</option>':'');
- return '<section class="card"><h3>Link sign-in methods</h3><p>Verify both accounts before confirming. Accounts with separate saved progress cannot be merged.</p><form data-form="link-auth"><label>Additional sign-in method<select name="candidate">'+options+'</select></label><label>Action<select name="action"><option value="start">Start linking</option><option value="owner">Verify existing account</option><option value="candidate">Verify additional account</option><option value="status">Check verification</option><option value="confirm">Confirm linking</option><option value="cancel">Cancel</option></select></label><label>Verification method<select name="provider">'+options+'</select></label><label>Email (email verification only)<input name="email" type="email" autocomplete="email"></label><label>Password (email verification only)<input name="password" type="password" autocomplete="current-password"></label><button class="button" type="submit">Continue</button><p role="status"></p></form></section>';
+ return '<section class="card"><h3>Link sign-in methods</h3><p>Verify both accounts before confirming. After Google or GitHub redirects back, choose Enter emailed verification code and paste the code sent to your verified mailbox. Accounts with separate saved progress cannot be merged.</p><form data-form="link-auth"><label>Additional sign-in method<select name="candidate">'+options+'</select></label><label>Action<select name="action"><option value="start">Start linking</option><option value="owner">Verify existing account</option><option value="candidate">Verify additional account</option><option value="challenge">Enter emailed verification code</option><option value="status">Check verification</option><option value="confirm">Confirm linking</option><option value="cancel">Cancel</option></select></label><label>Verification method<select name="provider">'+options+'</select></label><label>Email (email verification only)<input name="email" type="email" autocomplete="email"></label><label>Password (email verification only)<input name="password" type="password" autocomplete="current-password"></label><label>Code from your provider email<input name="code" autocomplete="one-time-code" maxlength="64"></label><button class="button" type="submit">Continue</button><p role="status"></p></form></section>';
 }
 async function submitLinkAuth(form){
  const f=new FormData(form),action=f.get("action"),provider=f.get("provider"),out=form.querySelector('[role="status"]'),button=form.querySelector("button"),key="ff.link.intent";
@@ -326,14 +326,14 @@ async function submitLinkAuth(form){
  const proof=action==="owner"||action==="candidate";
  const route=proof?(provider==="email"?"email-proof":"oauth-proof"):action;
  if(action==="confirm"&&!window.confirm("Link this verified account to your existing learner progress?"))return;
- const response=await fetch("/api/auth/link/"+route,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,provider:action==="start"?f.get("candidate"):provider,stage:action,email:f.get("email"),password:f.get("password")})});
+ const response=await fetch("/api/auth/link/"+route,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,provider:action==="start"?f.get("candidate"):provider,stage:action,email:f.get("email"),password:f.get("password"),code:f.get("code")})});
  const result=await response.json();
  if(!response.ok){out.textContent=result.error||"Linking failed.";return;}
  if(result.token)sessionStorage.setItem(key,result.token);
  if(result.url){const target=new URL(result.url);if(!["https://github.com","https://accounts.google.com"].includes(target.origin))throw Error("Invalid provider");location.assign(target.href);return;}
  if(action==="confirm"||action==="cancel")sessionStorage.removeItem(key);
  out.textContent=action==="status"?"Existing account: "+(result.ownerProven?"verified":"pending")+". Additional account: "+(result.candidateProven?"verified":"pending")+".":action==="start"?"Request started. Verify your existing account.":action==="cancel"?"Linking cancelled.":action==="confirm"?"Accounts linked.":"Verification completed.";
- }catch{out.textContent="Unable to complete linking. Please retry.";}finally{form.elements.password.value="";button.disabled=false;}
+ }catch{out.textContent="Unable to complete linking. Please retry.";}finally{form.elements.password.value="";form.elements.code.value="";button.disabled=false;}
 }
 function accountPanel(){
   const status=accountMessage ? '<p role="status" class="feedback">'+escaped(accountMessage)+'</p>' : "";

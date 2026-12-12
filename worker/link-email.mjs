@@ -5,7 +5,7 @@ async function linkEmailRoute(request,env,url){
  if(!validToken(session))return json({error:"Sign in first."},401);
  const sessionHash=await tokenHash(session),owner=await independentIdentity(request,env,url);
  if(!owner)return json({error:"Sign in first."},401);
- if(!await emailRate(db,"link:"+sessionHash,12,now))return json({error:"Try again later."},429);
+ 
  if(request.headers.get("Content-Type")?.split(";")[0]!=="application/json")return json({error:"Expected JSON."},415);
  const reader=request.body?.getReader();if(!reader)return json({error:"Invalid request."},400);
  let bytes=0,raw="";const decoder=new TextDecoder();
@@ -13,6 +13,8 @@ async function linkEmailRoute(request,env,url){
  let body;try{body=JSON.parse(raw);}catch{return json({error:"Invalid request."},400);}
  if(!body||typeof body!=="object")return json({error:"Invalid request."},400);
  const action=url.pathname.split("/").pop();
+ const bucket=action==="challenge"?"challenge":action==="status"?"status":"link";
+ if(!await emailRate(db,bucket+":"+sessionHash,bucket==="challenge"?8:bucket==="status"?30:12,now))return json({error:"Try again later."},429);
  if(action==="start"){
   if(!["github","google","email"].includes(body.provider))return json({error:"Invalid provider."},400);
   const token=randomToken();
@@ -36,7 +38,7 @@ async function linkEmailRoute(request,env,url){
   target.search=new URLSearchParams({client_id:google?env.GOOGLE_CLIENT_ID:env.GITHUB_CLIENT_ID,redirect_uri:authOrigin+(google?"/api/auth/google/callback":"/api/auth/callback"),state,code_challenge:challenge,code_challenge_method:"S256",...(google?{response_type:"code",scope:"openid email",prompt:"select_account"}:{prompt:"select_account",scope:"user:email"})}).toString();
   return new Response(JSON.stringify({url:target.href}),{headers:{...apiHeaders,"Content-Type":"application/json","Set-Cookie":cookie(google?"__Host-ff_google_state":"__Host-ff_state",state,600)}});
  }
- if(action==="cancel"){await db.batch([db.prepare("DELETE FROM oauth_states WHERE state_hash IN (SELECT state_hash FROM auth_link_oauth_states WHERE intent_hash=? AND session_hash=?)").bind(hash,sessionHash),db.prepare("DELETE FROM auth_link_oauth_states WHERE intent_hash=? AND session_hash=?").bind(hash,sessionHash),db.prepare("DELETE FROM auth_link_intents WHERE token_hash=? AND session_hash=?").bind(hash,sessionHash)]);return json({ok:true});}
+ if(action==="cancel"){await db.batch([db.prepare("DELETE FROM auth_link_challenges WHERE intent_hash=? AND session_hash=?").bind(hash,sessionHash),db.prepare("DELETE FROM oauth_states WHERE state_hash IN (SELECT state_hash FROM auth_link_oauth_states WHERE intent_hash=? AND session_hash=?)").bind(hash,sessionHash),db.prepare("DELETE FROM auth_link_oauth_states WHERE intent_hash=? AND session_hash=?").bind(hash,sessionHash),db.prepare("DELETE FROM auth_link_intents WHERE token_hash=? AND session_hash=?").bind(hash,sessionHash)]);return json({ok:true});}
  if(action==="challenge"){
   if(!validToken(body.code)||typeof body.code!=="string")return json({error:"Invalid code."},400);
   const proof=await db.prepare("DELETE FROM auth_link_challenges WHERE token_hash=? AND intent_hash=? AND session_hash=? AND expires>? RETURNING *").bind(await tokenHash(body.code),hash,sessionHash,now).first();

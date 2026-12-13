@@ -42,13 +42,13 @@ async function emailAuthRoute(request,env,url){
    const fresh=await hashPassword(body.password);
    await db.batch([db.prepare("UPDATE email_credentials SET verified=1,password_hash=?,salt=? WHERE email=? AND verified=0").bind(fresh.password_hash,fresh.salt,email),db.prepare("DELETE FROM email_auth_tokens WHERE email=? AND purpose=\'verify\'").bind(email)]);
   }
-  else await db.batch([db.prepare("UPDATE email_credentials SET password_hash=?,salt=? WHERE email=?").bind(credentials.password_hash,credentials.salt,email),db.prepare("DELETE FROM auth_sessions WHERE user_id=? OR user_id=?").bind(record.user_id,env.AUTH_LINKING_ENABLED==="true"?await canonicalIdentity(db,"email",record.user_id.slice(6)):record.user_id),db.prepare("DELETE FROM email_auth_tokens WHERE email=?").bind(email)]);
+  else await db.batch([db.prepare("UPDATE email_credentials SET password_hash=?,salt=? WHERE email=?").bind(credentials.password_hash,credentials.salt,email),db.prepare("DELETE FROM auth_sessions WHERE user_id=? OR user_id=?").bind(record.user_id,(env.AUTH_IDENTITY_SCHEMA_READY==="true"||env.AUTH_LINKING_ENABLED==="true")?await canonicalIdentity(db,"email",record.user_id.slice(6)):record.user_id),db.prepare("DELETE FROM email_auth_tokens WHERE email=?").bind(email)]);
   return json({ok:true});
  }
  const dummy={salt:"00000000000000000000000000000000",password_hash:"pbkdf2-sha256:600000:"+"0".repeat(64)};
  const correct=await verifyPassword(body.password,record||dummy);
  if(!correct||!record?.verified)return json({error:"Invalid credentials or unverified email."},401);
- const userId=env.AUTH_LINKING_ENABLED==="true"?await canonicalIdentity(db,"email",record.user_id.slice(6)):record.user_id;
+ const userId=(env.AUTH_IDENTITY_SCHEMA_READY==="true"||env.AUTH_LINKING_ENABLED==="true")?await canonicalIdentity(db,"email",record.user_id.slice(6)):record.user_id;
  const token=randomToken(),old=authCookie(request,"__Host-ff_session");
  if(validToken(old))await db.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await tokenHash(old)).run();
  await db.prepare("INSERT INTO auth_sessions(token_hash,user_id,expires) VALUES(?,?,?)").bind(await tokenHash(token),userId,now+604800000).run();

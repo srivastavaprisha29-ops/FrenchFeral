@@ -17,6 +17,7 @@ async function linkEmailRoute(request,env,url){
  if(!await emailRate(db,bucket+":"+sessionHash,bucket==="challenge"?8:bucket==="status"?30:12,now))return json({error:"Try again later."},429);
  if(action==="start"){
   if(!["github","google","email"].includes(body.provider))return json({error:"Invalid provider."},400);
+  await db.batch([db.prepare("DELETE FROM auth_link_challenges WHERE expires<=?").bind(now),db.prepare("DELETE FROM auth_link_oauth_states WHERE expires<=?").bind(now),db.prepare("DELETE FROM auth_link_intents WHERE expires<=?").bind(now)]);
   const token=randomToken();
   await db.prepare("INSERT INTO auth_link_intents(token_hash,session_hash,canonical_user_id,candidate_provider,expires) VALUES(?,?,?,?,?)").bind(await tokenHash(token),sessionHash,owner,body.provider,now+600000).run();
   return json({token});
@@ -44,9 +45,11 @@ async function linkEmailRoute(request,env,url){
   const proof=await db.prepare("DELETE FROM auth_link_challenges WHERE token_hash=? AND intent_hash=? AND session_hash=? AND expires>? RETURNING *").bind(await tokenHash(body.code),hash,sessionHash,now).first();
   if(!proof)return json({error:"Invalid or expired code."},400);
   const canonical=await canonicalIdentity(db,proof.provider,proof.subject);
-  if(proof.stage==="owner"&&canonical===owner)await db.prepare("UPDATE auth_link_intents SET current_proven=1 WHERE token_hash=? AND session_hash=? AND expires>?").bind(hash,sessionHash,now).run();
-  else if(proof.stage==="candidate"&&intent.current_proven&&intent.candidate_provider===proof.provider&&canonical===nativeIdentity(proof.provider,proof.subject)&&canonical!==owner)await db.prepare("UPDATE auth_link_intents SET candidate_subject=? WHERE token_hash=? AND session_hash=? AND expires>? AND candidate_subject IS NULL").bind(proof.subject,hash,sessionHash,now).run();
+  let updated;
+  if(proof.stage==="owner"&&canonical===owner)updated=await db.prepare("UPDATE auth_link_intents SET current_proven=1 WHERE token_hash=? AND session_hash=? AND expires>?").bind(hash,sessionHash,now).run();
+  else if(proof.stage==="candidate"&&intent.current_proven&&intent.candidate_provider===proof.provider&&canonical===nativeIdentity(proof.provider,proof.subject)&&canonical!==owner)updated=await db.prepare("UPDATE auth_link_intents SET candidate_subject=? WHERE token_hash=? AND session_hash=? AND expires>? AND candidate_subject IS NULL").bind(proof.subject,hash,sessionHash,now).run();
   else return json({error:"Proof no longer eligible."},409);
+  if(updated.meta.changes!==1)return json({error:"Proof expired or already completed."},409);
   return json({ok:true});
  }
  if(action==="status")return json({ownerProven:Boolean(intent.current_proven),candidateProven:Boolean(intent.candidate_subject)});

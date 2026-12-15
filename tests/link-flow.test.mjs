@@ -35,6 +35,16 @@ test("enabled linking requires two proofs, preserves session and resolves candid
  assert.equal(db.prepare("SELECT user_id FROM auth_identities WHERE provider='google' AND subject='456'").get().user_id,"github:123");
  assert.equal((await post("confirm",{token})).status,400);
  assert.equal(db.prepare("SELECT user_id FROM auth_sessions WHERE token_hash=?").get(hash).user_id,"github:123");
+ env.AUTH_IDENTITY_SCHEMA_READY="true";
+ env.AUTH_LINKING_ENABLED="false";
+ const login=await worker.fetch(new Request(origin+"/api/auth/google/login"),env);
+ const loginState=new URL(login.headers.get("Location")).searchParams.get("state");
+ const linked=await worker.fetch(new Request(origin+"/api/auth/google/callback?code=mock&state="+loginState,{headers:{Cookie:"__Host-ff_google_state="+loginState}}),env);
+ assert.equal(linked.status,303);
+ const linkedToken=linked.headers.get("Set-Cookie").match(/__Host-ff_session=([a-f0-9]{64})/)[1];
+ const linkedHash=Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(linkedToken))).toString("hex");
+ assert.equal(db.prepare("SELECT user_id FROM auth_sessions WHERE token_hash=?").get(linkedHash).user_id,"github:123");
+ env.AUTH_LINKING_ENABLED="true";
  for(const mode of ["missing-proof","disabled","cancelled"]){
  // Simulate a new rate-limit window for each independent scenario.
  db.exec("UPDATE auth_rate_limits SET expires=0");
